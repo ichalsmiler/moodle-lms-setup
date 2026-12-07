@@ -1,0 +1,4 @@
+# Skrip dijalankan di Linux: selalu LF.
+* text=auto eol=lf
+*.png binary
+*.jpg binary

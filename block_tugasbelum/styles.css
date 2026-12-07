@@ -1,0 +1,115 @@
+.block-tugasbelum .tb-count {
+    font-weight: 600;
+    margin-bottom: .5rem;
+}
+
+.block-tugasbelum .tb-item {
+    border-left: 4px solid #0f6cbf;
+    padding: .4rem .6rem;
+    margin-bottom: .4rem;
+    background: #f5f8fc;
+    border-radius: 0 .25rem .25rem 0;
+}
+
+.block-tugasbelum .tb-name {
+    font-weight: 600;
+}
+
+.block-tugasbelum .tb-course {
+    font-size: .8rem;
+    color: #6a737b;
+}
+
+.block-tugasbelum .tb-meta {
+    font-size: .8rem;
+    margin-top: .15rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .15rem .5rem;
+    align-items: center;
+}
+
+.block-tugasbelum .tb-badge {
+    font-weight: 600;
+    padding: 0 .4rem;
+    border-radius: .2rem;
+    color: #fff;
+    background: #0f6cbf;
+}
+
+.block-tugasbelum .tb-draft {
+    font-style: italic;
+    color: #8a5300;
+}
+
+.block-tugasbelum .tb-overdue { border-left-color: #ca3120; background: #fcf0ef; }
+.block-tugasbelum .tb-overdue .tb-badge { background: #ca3120; }
+
+.block-tugasbelum .tb-soon { border-left-color: #b35c00; background: #fdf5ec; }
+.block-tugasbelum .tb-soon .tb-badge { background: #b35c00; }
+
+.block-tugasbelum .tb-nodue { border-left-color: #5b6770; background: #f4f5f6; }
+.block-tugasbelum .tb-nodue .tb-badge { background: #5b6770; }
+
+.block-tugasbelum .tb-closed { border-left-color: #343a40; background: #eceeef; opacity: .85; }
+.block-tugasbelum .tb-closed .tb-badge { background: #343a40; }
+
+.block-tugasbelum.tb-banner {
+    border: 1px solid #dee2e6;
+    border-radius: .5rem;
+    padding: .75rem 1rem;
+    background: #fff;
+}
+
+.block-tugasbelum .tb-banner-title {
+    font-weight: 600;
+    font-size: 1.05rem;
+    cursor: pointer;
+}
+
+.block-tugasbelum .tb-banner-title + .tb-list {
+    margin-top: .6rem;
+}
+
+.block-tugasbelum .tb-banner-overdue {
+    margin-left: .5rem;
+    font-size: .8rem;
+    padding: .1rem .5rem;
+    border-radius: 1rem;
+    color: #fff;
+    background: #ca3120;
+    vertical-align: middle;
+}
+
+.block-tugasbelum.tb-banner .tb-list {
+    display: grid;
+    /* Two side by side: the first 4 tasks make 2 rows. */
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .4rem;
+}
+
+@media (max-width: 575.98px) {
+    .block-tugasbelum.tb-banner .tb-list {
+        grid-template-columns: 1fr;
+    }
+}
+
+.block-tugasbelum.tb-banner .tb-item {
+    margin-bottom: 0;
+}
+
+.block-tugasbelum .tb-more {
+    margin-top: .4rem;
+}
+
+.block-tugasbelum .tb-more > summary {
+    color: #0f6cbf;
+    cursor: pointer;
+    font-size: .9rem;
+    margin-bottom: .4rem;
+}
+
+.block-tugasbelum .tb-done {
+    color: #357a32;
+    font-weight: 600;
+}

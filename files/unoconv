@@ -1,0 +1,60 @@
+#!/bin/bash
+# Pengganti unoconv untuk Moodle (Debian 13 tidak punya paket unoconv lagi).
+# Dipasang di /usr/local/bin/unoconv. Moodle memanggil:
+#   unoconv --version
+#   unoconv --show            (daftar format, dibaca Moodle dari stderr dengan pola "[.ext]")
+#   unoconv -f <format> -o <file-hasil> <file-sumber>
+# lalu skrip ini meneruskannya ke LibreOffice (soffice --headless --convert-to).
+# Konversi dijalankan satu per satu (flock) supaya RAM server tidak habis.
+
+if [ "$1" = "--version" ]; then
+    echo "unoconv 0.9.0 (pengganti: LibreOffice $(soffice --version 2>/dev/null | awk '{print $2}'))"
+    exit 0
+fi
+
+if [ "$1" = "--show" ]; then
+    {
+        echo "The following list of document formats are currently available:"
+        for f in doc:"Microsoft Word 97" docx:"Microsoft Word 2007 XML" odt:"OpenDocument Text" \
+                 rtf:"Rich Text Format" txt:"Text" html:"HTML Document" \
+                 xls:"Microsoft Excel 97" xlsx:"Microsoft Excel 2007 XML" ods:"OpenDocument Spreadsheet" \
+                 csv:"Text CSV" ppt:"Microsoft PowerPoint 97" pptx:"Microsoft PowerPoint 2007 XML" \
+                 odp:"OpenDocument Presentation" pdf:"Portable Document Format"; do
+            echo "  ${f%%:*}      - ${f#*:} [.${f%%:*}]"
+        done
+    } >&2
+    exit 0
+fi
+
+FORMAT=""; OUT=""; IN=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -f) FORMAT="$2"; shift 2 ;;
+        -o) OUT="$2"; shift 2 ;;
+        *)  IN="$1"; shift ;;
+    esac
+done
+if [ -z "$FORMAT" ] || [ -z "$OUT" ] || [ ! -f "$IN" ]; then
+    echo "Pemakaian: unoconv -f <format> -o <hasil> <sumber>" >&2
+    exit 2
+fi
+
+BASE=/var/moodledata/libreoffice
+mkdir -p "$BASE"
+WORK=$(mktemp -d "$BASE/job.XXXXXX") || exit 3
+trap 'rm -rf "$WORK"' EXIT
+export HOME="$BASE"
+
+(
+    flock -w 300 9 || exit 4
+    timeout 180 soffice --headless --norestore --nolockcheck \
+        "-env:UserInstallation=file://$BASE/profile" \
+        --convert-to "$FORMAT" --outdir "$WORK" "$IN" >/dev/null 2>&1
+) 9>"$BASE/lock"
+
+RESULT=$(find "$WORK" -maxdepth 1 -type f -name "*.$FORMAT" | head -1)
+if [ -z "$RESULT" ]; then
+    echo "Konversi gagal: $IN" >&2
+    exit 1
+fi
+mv "$RESULT" "$OUT"

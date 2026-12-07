@@ -1,0 +1,58 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+}}
+{{!
+    @template block_tugasbelum/coursebanner
+
+    Pending assignments shown at the top of a course's main page. Hidden until moved into place by JS.
+
+    Example context (json):
+    {
+        "hasitems": true,
+        "title": "Tugas belum dikumpulkan di mapel ini: 7",
+        "overdue": "1 terlambat",
+        "first": [
+            {"name": "Tugas 1", "url": "#", "status": "overdue", "statuslabel": "Terlambat",
+             "when": "Deadline: 1/12/26, 08:00", "draft": false}
+        ],
+        "rest": [
+            {"name": "Tugas 6", "url": "#", "status": "nodue", "statuslabel": "Belum dikerjakan",
+             "when": "Tanpa deadline", "draft": true}
+        ],
+        "hasrest": true,
+        "more": "Tampilkan 2 tugas lainnya"
+    }
+}}
+<div id="tugasbelum-banner" class="block-tugasbelum tb-banner mb-3" hidden>
+{{#hasitems}}
+    <details open>
+        <summary class="tb-banner-title">
+            {{title}}
+            {{#overdue}}<span class="tb-banner-overdue">{{overdue}}</span>{{/overdue}}
+        </summary>
+        <ul class="tb-list list-unstyled mb-0">
+        {{#first}}
+            {{> block_tugasbelum/item }}
+        {{/first}}
+        </ul>
+        {{#hasrest}}
+        <details class="tb-more">
+            <summary>{{more}}</summary>
+            <ul class="tb-list list-unstyled mb-0">
+            {{#rest}}
+                {{> block_tugasbelum/item }}
+            {{/rest}}
+            </ul>
+        </details>
+        {{/hasrest}}
+    </details>
+{{/hasitems}}
+{{^hasitems}}
+    <p class="tb-done mb-0">{{#str}}bannerdone, block_tugasbelum{{/str}}</p>
+{{/hasitems}}
+</div>
