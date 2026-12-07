@@ -11,6 +11,7 @@
 #   - Annotate PDF + LibreOffice: guru memeriksa gambar/PDF/Word/Excel/PowerPoint tanpa download
 #   - Plugin: block_tugasbelum (daftar tugas belum dikumpulkan di atas isi mapel),
 #             local_annotatepdf (Annotate PDF selalu aktif), mod_attendance (presensi)
+#   - Siswa tidak melihat tab Participants
 #
 # Pilihan:
 #   --domain NAMA      domain publik (HTTPS lewat Cloudflare Tunnel). Tanpa ini: hanya http://IP
@@ -211,7 +212,9 @@ sudo_www php /var/www/moodle/admin/cli/cfg.php --name=converter_plugins_sortorde
 sudo_www php /var/www/moodle/admin/cli/cfg.php --name=pathtogs --set=/usr/bin/gs
 
 # -----------------------------------------------------------------------------
-langkah "9/9 Cron dan pembersihan"
+langkah "9/9 Pengaturan sekolah, cron dan pembersihan"
+# Siswa tidak melihat tab Participants di course.
+sudo_www php "$SETUP/files/sembunyikan-participants.php"
 echo '* * * * * www-data /usr/bin/php /var/www/moodle/admin/cli/cron.php >/dev/null 2>&1' > /etc/cron.d/moodle
 chmod 644 /etc/cron.d/moodle
 sudo_www php /var/www/moodle/admin/cli/purge_caches.php
