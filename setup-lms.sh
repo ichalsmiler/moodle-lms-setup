@@ -60,6 +60,8 @@ if [ -n "$DOMAIN" ]; then WWWROOT="https://$DOMAIN"; else WWWROOT="http://$IP"; 
 echo "Moodle akan dipasang di: $WWWROOT  (IP lokal: http://$IP)"
 
 export DEBIAN_FRONTEND=noninteractive
+# Template kontainer sering belum punya locale: cegah banjir peringatan perl/apt.
+export LC_ALL=C.UTF-8 LANG=C.UTF-8 LANGUAGE=
 
 # -----------------------------------------------------------------------------
 langkah "1/9 Paket sistem (Nginx, PHP 8.4, MariaDB, LibreOffice)"
