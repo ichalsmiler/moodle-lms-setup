@@ -10,7 +10,8 @@
 #   - Cron Moodle tiap menit
 #   - Annotate PDF + LibreOffice: guru memeriksa gambar/PDF/Word/Excel/PowerPoint tanpa download
 #   - Plugin: block_tugasbelum (daftar tugas belum dikumpulkan di atas isi mapel),
-#             local_annotatepdf (Annotate PDF selalu aktif), mod_attendance (presensi)
+#             local_annotatepdf (Annotate PDF selalu aktif), local_kka (penanda Latihan KKA + web service
+#             untuk web KKA), mod_attendance (presensi)
 #   - Siswa tidak melihat tab Participants
 #
 # Pilihan:
@@ -155,9 +156,10 @@ git clone -q --depth 1 -b "$MOODLE_BRANCH" https://github.com/moodle/moodle.git 
 git config --global --add safe.directory /var/www/moodle
 
 # -----------------------------------------------------------------------------
-langkah "6/9 Plugin (tugasbelum, annotatepdf, attendance)"
+langkah "6/9 Plugin (tugasbelum, annotatepdf, kka, attendance)"
 cp -r "$SETUP/block_tugasbelum" /var/www/moodle/public/blocks/tugasbelum
 cp -r "$SETUP/local_annotatepdf" /var/www/moodle/public/local/annotatepdf
+cp -r "$SETUP/local_kka" /var/www/moodle/public/local/kka
 git clone -q --depth 1 -b "$MOODLE_BRANCH" https://github.com/danmarsden/moodle-mod_attendance.git \
     /var/www/moodle/public/mod/attendance \
     || git clone -q --depth 1 https://github.com/danmarsden/moodle-mod_attendance.git /var/www/moodle/public/mod/attendance
@@ -165,6 +167,7 @@ git config --global --add safe.directory /var/www/moodle/public/mod/attendance
 cat >> /var/www/moodle/.git/info/exclude <<'EOF'
 /public/blocks/tugasbelum/
 /public/local/annotatepdf/
+/public/local/kka/
 /public/mod/attendance/
 EOF
 chown -R root:root /var/www/moodle
