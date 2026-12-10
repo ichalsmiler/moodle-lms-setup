@@ -7,7 +7,7 @@
 // (at your option) any later version.
 
 /**
- * Web service untuk web KKA.
+ * Web service untuk web KKA dan Lab Arduino.
  *
  * @package    local_kka
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -26,6 +26,11 @@ $functions = [
         'description' => 'Detail satu Latihan KKA: soal, tes, kode tersimpan, nilai.',
         'type' => 'read',
     ],
+    'local_kka_save_arduino' => [
+        'classname' => 'local_kka\external\save_arduino',
+        'description' => 'Simpan draf atau kumpulkan proyek Lab Arduino ke tugas Moodle.',
+        'type' => 'write',
+    ],
     'local_kka_save' => [
         'classname' => 'local_kka\external\save',
         'description' => 'Simpan draf atau kumpulkan kode Latihan KKA ke tugas Moodle.',
@@ -35,7 +40,8 @@ $functions = [
 
 $services = [
     'Web KKA' => [
-        'functions' => ['local_kka_get_tasks', 'local_kka_get_task', 'local_kka_save', 'core_webservice_get_site_info'],
+        'functions' => ['local_kka_get_tasks', 'local_kka_get_task', 'local_kka_save', 'local_kka_save_arduino',
+            'core_webservice_get_site_info'],
         'shortname' => 'kka',
         'restrictedusers' => 0,
         'enabled' => 1,

@@ -11,10 +11,11 @@ namespace local_kka\external;
 use core_external\external_api;
 use core_external\external_function_parameters;
 use core_external\external_multiple_structure;
+use core_external\external_value;
 use local_kka\helper;
 
 /**
- * Daftar Latihan KKA milik siswa yang login.
+ * Daftar latihan (Python untuk web KKA, Arduino untuk Lab Arduino) milik siswa yang login.
  *
  * @package    local_kka
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -26,20 +27,24 @@ class get_tasks extends external_api {
      * @return external_function_parameters
      */
     public static function execute_parameters(): external_function_parameters {
-        return new external_function_parameters([]);
+        return new external_function_parameters([
+            'kind' => new external_value(PARAM_ALPHA, 'Jenis latihan: python atau arduino', VALUE_DEFAULT, 'python'),
+        ]);
     }
 
     /**
      * Execute.
      *
+     * @param string $kind
      * @return array
      */
-    public static function execute(): array {
+    public static function execute(string $kind = 'python'): array {
         global $CFG, $DB, $USER;
         require_once($CFG->dirroot . '/mod/assign/locallib.php');
+        ['kind' => $kind] = self::validate_parameters(self::execute_parameters(), ['kind' => $kind]);
         self::validate_context(\context_system::instance());
 
-        $kka = $DB->get_records_menu('local_kka', ['enabled' => 1], '', 'cmid, id');
+        $kka = $DB->get_records_menu('local_kka', ['enabled' => 1, 'kind' => $kind], '', 'cmid, id');
         if (!$kka) {
             return [];
         }

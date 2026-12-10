@@ -33,7 +33,7 @@ Setelah selesai:
 | Penilaian | Annotate PDF + LibreOffice: guru memeriksa dan mencoret jawaban gambar, PDF, Word, Excel, PowerPoint langsung di Moodle tanpa download |
 | `block_tugasbelum` | kotak "Tugas belum dikumpulkan di mapel ini" di atas isi setiap mapel, hanya untuk siswa |
 | `local_annotatepdf` | Annotate PDF selalu aktif di semua tugas (juga setelah restore course) |
-| `local_kka` | kotak centang "Latihan KKA" di form Assignment (+ tes otomatis, kode awal) dan web service `kka` untuk web latihan Python terpisah. Saat dipasang: web service REST dinyalakan dan pengguna login boleh membuat token untuk layanan terbuka |
+| `local_kka` | pilihan "Kerjakan di" (Web KKA untuk latihan Python, atau Lab Arduino untuk simulator Arduino) di form Assignment (+ tes otomatis, kode awal) dan web service `kka` yang dipakai kedua web itu untuk mengambil tugas dan mengirim kiriman siswa. Saat dipasang: web service REST dinyalakan dan pengguna login boleh membuat token untuk layanan terbuka |
 | Peran siswa | tab Participants disembunyikan dari siswa (`files/sembunyikan-participants.php`) |
 | `mod_attendance` | presensi, dari [danmarsden/moodle-mod_attendance](https://github.com/danmarsden/moodle-mod_attendance) |
 

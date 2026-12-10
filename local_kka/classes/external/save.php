@@ -57,44 +57,16 @@ class save extends external_api {
         self::validate_context($context);
         require_capability('mod/assign:submit', $context);
 
-        $settings = helper::get_settings((int)$cm->id);
-        if (!$settings || !$settings->enabled) {
-            return self::fail('err_notkka');
+        if (!helper::get_active((int)$cm->id, 'python')) {
+            return helper::fail('err_notkka');
         }
         $code = str_replace("\r\n", "\n", $params['code']);
         if (trim($code) === '') {
-            return self::fail('err_empty');
+            return helper::fail('err_empty');
         }
         if (strlen($code) > helper::MAXCODE) {
-            return self::fail('err_toolarge');
+            return helper::fail('err_toolarge');
         }
-
-        $assign = new \assign($context, $cm, $course);
-        $userid = (int)$USER->id;
-        $submission = helper::get_submission($assign, $userid, false);
-        if ($submission && $submission->status === ASSIGN_SUBMISSION_STATUS_SUBMITTED) {
-            return self::fail('err_submitted');
-        }
-        if (!$assign->submissions_open($userid)) {
-            return self::fail('err_closed');
-        }
-        $submission = helper::get_submission($assign, $userid, true);
-        $statement = helper::submission_statement($assign);
-        if ($params['submit'] && $statement !== '' && !$params['acceptstatement']) {
-            return self::fail('err_statement');
-        }
-
-        // File main.py lewat draft area, sama seperti form kiriman Moodle.
-        $fs = get_file_storage();
-        $draftid = file_get_unused_draft_itemid();
-        $fs->create_file_from_string([
-            'contextid' => \context_user::instance($userid)->id,
-            'component' => 'user',
-            'filearea' => 'draft',
-            'itemid' => $draftid,
-            'filepath' => '/',
-            'filename' => helper::FILENAME,
-        ], $code);
 
         $html = '';
         if ($params['testsummary'] !== '') {
@@ -102,36 +74,9 @@ class save extends external_api {
         }
         $html .= '<pre>' . s($code) . '</pre>';
 
-        $data = new \stdClass();
-        $data->userid = $userid;
-        $data->files_filemanager = $draftid;
-        $data->onlinetext_editor = ['text' => $html, 'format' => FORMAT_HTML, 'itemid' => file_get_unused_draft_itemid()];
-        $notices = [];
-        if (!$assign->save_submission($data, $notices)) {
-            return ['ok' => false, 'message' => strip_tags(implode(' ', $notices)), 'status' => $submission->status,
-                'timemodified' => (int)$submission->timemodified];
-        }
-
-        if ($params['submit']) {
-            $sdata = new \stdClass();
-            $sdata->userid = $userid;
-            $sdata->submissionstatement = $params['acceptstatement'] ? 1 : 0;
-            $assign->submit_for_grading($sdata, []);
-        }
-
-        $submission = helper::get_submission($assign, $userid, false);
-        return ['ok' => true, 'message' => '', 'status' => (string)$submission->status,
-            'timemodified' => (int)$submission->timemodified];
-    }
-
-    /**
-     * Hasil gagal dengan pesan.
-     *
-     * @param string $key
-     * @return array
-     */
-    private static function fail(string $key): array {
-        return ['ok' => false, 'message' => get_string($key, 'local_kka'), 'status' => '', 'timemodified' => 0];
+        $assign = new \assign($context, $cm, $course);
+        return helper::store_submission($assign, (int)$USER->id, [helper::FILENAME => $code], $html, [],
+            $params['submit'], $params['acceptstatement']);
     }
 
     /**

@@ -16,7 +16,7 @@ use core_external\external_value;
 use local_kka\helper;
 
 /**
- * Detail satu Latihan KKA.
+ * Detail satu latihan (Python atau Arduino).
  *
  * @package    local_kka
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -30,6 +30,7 @@ class get_task extends external_api {
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
             'cmid' => new external_value(PARAM_INT, 'Course module id'),
+            'kind' => new external_value(PARAM_ALPHA, 'Jenis latihan: python atau arduino', VALUE_DEFAULT, 'python'),
         ]);
     }
 
@@ -37,25 +38,28 @@ class get_task extends external_api {
      * Execute.
      *
      * @param int $cmid
+     * @param string $kind
      * @return array
      */
-    public static function execute(int $cmid): array {
+    public static function execute(int $cmid, string $kind = 'python'): array {
         global $CFG, $USER;
         require_once($CFG->dirroot . '/mod/assign/locallib.php');
-        ['cmid' => $cmid] = self::validate_parameters(self::execute_parameters(), ['cmid' => $cmid]);
+        ['cmid' => $cmid, 'kind' => $kind] = self::validate_parameters(self::execute_parameters(),
+            ['cmid' => $cmid, 'kind' => $kind]);
         [$course, $cm] = get_course_and_cm_from_cmid($cmid, 'assign');
         $context = \context_module::instance($cm->id);
         self::validate_context($context);
         require_capability('mod/assign:submit', $context);
 
-        $settings = helper::get_settings((int)$cm->id);
-        if (!$settings || !$settings->enabled) {
+        $settings = helper::get_active((int)$cm->id, $kind);
+        if (!$settings) {
             throw new \moodle_exception('err_notkka', 'local_kka');
         }
         $assign = new \assign($context, $cm, $course);
         $instance = $assign->get_instance($USER->id);
         $submission = helper::get_submission($assign, (int)$USER->id, false);
-        $code = helper::get_code($assign, $submission);
+        // Arduino: kode = isi proyek Lab Arduino (JSON rangkaian + kode).
+        $code = helper::get_code($assign, $submission, $kind === 'arduino' ? helper::FILENAME_PROJECT : helper::FILENAME);
 
         return [
             'summary' => helper::summary($assign, $cm, $course, (int)$USER->id),
@@ -82,7 +86,7 @@ class get_task extends external_api {
                 'output' => new external_value(PARAM_RAW, 'Keluaran yang diharapkan'),
             ])),
             'starter' => new external_value(PARAM_RAW, 'Kode awal'),
-            'code' => new external_value(PARAM_RAW, 'Kode tersimpan'),
+            'code' => new external_value(PARAM_RAW, 'Kode tersimpan (Arduino: proyek JSON)'),
             'hascode' => new external_value(PARAM_BOOL, 'Ada kode tersimpan'),
             'submissionstatement' => new external_value(PARAM_RAW, 'Pernyataan pengumpulan (HTML) atau kosong'),
         ]);
