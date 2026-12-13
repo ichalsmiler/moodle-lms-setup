@@ -27,12 +27,6 @@ class helper {
     /** Batas ukuran kode (byte). */
     const MAXCODE = 102400;
 
-    /** Nama file sketsa Arduino. */
-    const FILENAME_INO = 'sketch.ino';
-
-    /** Nama file proyek Lab Arduino (rangkaian + kode). */
-    const FILENAME_PROJECT = 'rangkaian.arduino.json';
-
     /** Nama gambar rangkaian di teks online. */
     const FILENAME_IMAGE = 'rangkaian.png';
 
@@ -271,6 +265,48 @@ class helper {
             'feedback' => $feedback,
             'testcount' => count(self::parse_tests($settings->tests ?? '')),
         ];
+    }
+
+    /**
+     * Nama dasar file kiriman Lab Arduino: "Nama Siswa - Nama Tugas" (tanpa karakter yang dilarang di nama file).
+     *
+     * @param \assign $assign
+     * @param int $userid
+     * @return string
+     */
+    public static function submission_basename(\assign $assign, int $userid): string {
+        global $DB;
+        $user = $DB->get_record('user', ['id' => $userid], '*', MUST_EXIST);
+        $name = fullname($user) . ' - ' . format_string($assign->get_instance()->name, true,
+            ['context' => $assign->get_context()]);
+        $name = html_entity_decode($name, ENT_QUOTES, 'UTF-8');
+        $name = clean_param(str_replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], ' ', $name), PARAM_FILE);
+        $name = trim(preg_replace('/\s+/u', ' ', $name), " .");
+        $name = \core_text::substr($name, 0, 120);
+        return $name !== '' ? $name : 'sketch';
+    }
+
+    /**
+     * Isi file kiriman pertama yang namanya berakhiran $suffix, atau null.
+     *
+     * @param \assign $assign
+     * @param \stdClass|false $submission
+     * @param string $suffix
+     * @return string|null
+     */
+    public static function get_code_by_suffix(\assign $assign, $submission, string $suffix): ?string {
+        if (!$submission) {
+            return null;
+        }
+        $fs = get_file_storage();
+        $files = $fs->get_area_files($assign->get_context()->id, 'assignsubmission_file', 'submission_files',
+            $submission->id, 'filename', false);
+        foreach ($files as $file) {
+            if (\core_text::strtolower(substr($file->get_filename(), -strlen($suffix))) === $suffix) {
+                return $file->get_content();
+            }
+        }
+        return null;
     }
 
     /**

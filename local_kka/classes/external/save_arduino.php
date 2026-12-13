@@ -91,7 +91,9 @@ class save_arduino extends external_api {
         $html .= '<pre>' . s($code) . '</pre>';
 
         $assign = new \assign($context, $cm, $course);
-        $files = [helper::FILENAME_INO => $code, helper::FILENAME_PROJECT => $project];
+        // Nama file: "Nama Siswa - Nama Tugas.ino" dan ".arduino.json" (permintaan guru 2026-12-13).
+        $base = helper::submission_basename($assign, (int)$USER->id);
+        $files = [$base . '.ino' => $code, $base . '.arduino.json' => $project];
         return helper::store_submission($assign, (int)$USER->id, $files, $html, $editorfiles,
             $params['submit'], $params['acceptstatement']);
     }

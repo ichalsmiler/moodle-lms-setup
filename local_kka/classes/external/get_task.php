@@ -59,7 +59,9 @@ class get_task extends external_api {
         $instance = $assign->get_instance($USER->id);
         $submission = helper::get_submission($assign, (int)$USER->id, false);
         // Arduino: kode = isi proyek Lab Arduino (JSON rangkaian + kode).
-        $code = helper::get_code($assign, $submission, $kind === 'arduino' ? helper::FILENAME_PROJECT : helper::FILENAME);
+        $code = $kind === 'arduino'
+            ? helper::get_code_by_suffix($assign, $submission, '.arduino.json')
+            : helper::get_code($assign, $submission, helper::FILENAME);
 
         return [
             'summary' => helper::summary($assign, $cm, $course, (int)$USER->id),
