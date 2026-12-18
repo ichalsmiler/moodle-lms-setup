@@ -1,0 +1,84 @@
+{% extends "dasar.html" %}
+{% block judul %}Daftar latihan{% endblock %}
+{% block isi %}
+<main class="halaman">
+  <section class="sapa">
+    <div>
+      <h1>Halo, {{ nama.split(' ')[0] }}</h1>
+      {% set aktif = perlu|selectattr('canedit')|list %}
+      {% if aktif %}
+      <p>Ada <strong>{{ aktif|length }} latihan</strong> yang belum kamu kumpulkan.
+        {% if terdekat and terdekat.duedate %}Yang paling dekat: <strong>{{ terdekat.name }}</strong>, deadline <strong style="color:#A14A08">{{ terdekat.duedate|tanggal(tahun=False) }}</strong>.{% endif %}</p>
+      {% else %}
+      <p>Semua latihan sudah kamu kumpulkan.</p>
+      {% endif %}
+    </div>
+    {% if terdekat %}<a class="tombol utama" style="min-height:50px" href="{{ url_for('latihan', cmid=terdekat.cmid) }}">Kerjakan {{ terdekat.name.split(' — ')[0] }}</a>{% endif %}
+  </section>
+
+  {% if mapel|length > 1 %}
+  <nav class="chips" aria-label="Pilih mapel">
+    <a class="chip" href="{{ url_for('daftar') }}" aria-current="{{ 'true' if not pilih in mapel else 'false' }}">Semua mapel</a>
+    {% for id, nm in mapel.items() %}
+    <a class="chip" href="{{ url_for('daftar', mapel=id) }}" aria-current="{{ 'true' if pilih == id else 'false' }}">{{ nm }}</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+
+  <section class="kartu-coba" aria-labelledby="coba-judul">
+    <div>
+      <h2 id="coba-judul" style="margin:0;font-size:18px">Baru belajar Python?</h2>
+      <p>Coba 10 contoh pengenalan: print, variabel, input, percabangan, perulangan, list, dan fungsi. Tidak dinilai.</p>
+    </div>
+    <a class="tombol garis" href="{{ url_for('coba') }}">Buka Coba Python</a>
+  </section>
+
+  <section class="bagian" aria-labelledby="perlu">
+    <h2 id="perlu">Perlu dikerjakan <span>({{ perlu|length }})</span></h2>
+    {% if perlu %}
+    <div class="daftar">
+      {% for t in perlu %}{% set k = keadaan(t) %}
+      <article class="kartu {{ 'amber' if k[1] == 'amber' else '' }}">
+        <div class="teks">
+          <div class="mapel">{{ t.coursename }}</div>
+          <h3>{{ t.name }}</h3>
+          <div class="info">
+            <span class="label {{ k[1] }}">{{ k[0] }}</span>
+            {% if t.duedate %}<span>Deadline {{ t.duedate|tanggal }}</span>{% else %}<span>Tanpa deadline</span>{% endif %}
+            {% if t.testcount %}<span>· {{ t.testcount }} tes otomatis</span>{% endif %}
+          </div>
+        </div>
+        {% if t.canedit %}
+        <a class="tombol {{ 'garis' if t.status in ('draft','reopened') and t.timemodified else 'utama' }}" href="{{ url_for('latihan', cmid=t.cmid) }}">{{ 'Lanjutkan' if t.status in ('draft','reopened') and t.timemodified else 'Kerjakan' }}</a>
+        {% else %}
+        <a class="tombol biasa" href="{{ url_for('latihan', cmid=t.cmid) }}">Lihat</a>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="kosong">Tidak ada latihan yang perlu dikerjakan.</p>
+    {% endif %}
+  </section>
+
+  <section class="bagian" aria-labelledby="sudah">
+    <h2 id="sudah">Sudah dikumpulkan <span>({{ sudah|length }})</span></h2>
+    {% if sudah %}
+    <div class="tabel-sudah">
+      {% for t in sudah %}
+      <a href="{{ url_for('latihan', cmid=t.cmid) }}">
+        <span class="judul"><b>{{ t.name }}</b><small>{% if t.graded %}Dinilai {{ t.gradedate|tanggal(jam=False) }}{% if t.feedback %} · ada komentar guru{% endif %}{% else %}Dikumpulkan {{ t.timemodified|tanggal }}{% endif %}</small></span>
+        {% if t.graded %}{% set n = nilai_singkat(t.grade) %}
+        <span class="angka">{{ n[0] }}{% if n[1] %}<small> / {{ n[1] }}</small>{% endif %}</span>
+        {% else %}<span class="label netral">Menunggu nilai guru</span>{% endif %}
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="kosong">Belum ada latihan yang dikumpulkan.</p>
+    {% endif %}
+  </section>
+
+  <p class="kaki">Hanya tugas yang ditandai guru sebagai <strong>Latihan KKA</strong> yang muncul di sini. Tugas lain tetap ada di LMS.</p>
+</main>
+{% endblock %}

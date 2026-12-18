@@ -44,7 +44,7 @@ class helper {
      * Token hanya bisa dibuat untuk layanan terbuka (restrictedusers = 0), di sini layanan "kka".
      */
     public static function enable_webservice(): void {
-        global $CFG;
+        global $CFG, $DB;
         set_config('enablewebservices', 1);
         $protocols = array_filter(explode(',', (string)get_config('core', 'webserviceprotocols')));
         if (!in_array('rest', $protocols)) {
@@ -52,7 +52,13 @@ class helper {
             set_config('webserviceprotocols', implode(',', $protocols));
         }
         $syscontext = \context_system::instance();
-        $roleid = (int)$CFG->defaultuserroleid;
+        $roleid = (int)($CFG->defaultuserroleid ?? 0);
+        if (!$roleid) {
+            // Saat instalasi Moodle baru, defaultuserroleid belum diset ketika plugin dipasang:
+            // pakai role dengan archetype "user" (Authenticated user).
+            $roles = $DB->get_records('role', ['archetype' => 'user'], 'id', 'id', 0, 1);
+            $roleid = $roles ? (int)reset($roles)->id : 0;
+        }
         if ($roleid) {
             assign_capability('moodle/webservice:createtoken', CAP_ALLOW, $roleid, $syscontext->id, true);
             assign_capability('webservice/rest:use', CAP_ALLOW, $roleid, $syscontext->id, true);

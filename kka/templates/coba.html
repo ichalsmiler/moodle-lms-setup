@@ -1,0 +1,98 @@
+{% extends "dasar.html" %}
+{% block judul %}Coba Python{% endblock %}
+{% block kepala %}
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/codemirror/codemirror.css') }}">
+{% endblock %}
+{% block isi %}
+<div class="coba">
+  <aside class="jalur-sisi" aria-labelledby="judul-coba">
+    <h1 id="judul-coba">Pengenalan kode</h1>
+    <p class="jalur-intro">{{ contoh|length }} contoh singkat, urut dari yang paling dasar. Jalankan, ubah kodenya, jalankan lagi. Di sini tidak ada yang dikumpulkan atau dinilai.</p>
+    <p class="jalur-kemajuan" id="kemajuan" aria-live="polite"></p>
+    <button type="button" class="tombol biasa tombol-daftar" id="tombol-daftar" aria-expanded="false" aria-controls="daftar-contoh">Lihat semua contoh</button>
+    <nav aria-label="Contoh kode" id="daftar-contoh">
+      <ol class="jalur">
+        {% for c in contoh %}
+        <li data-id="{{ c.id }}">
+          <button type="button" class="jalur-tombol" data-id="{{ c.id }}" aria-current="false" aria-expanded="false" aria-controls="isi-{{ c.id }}">
+            <span class="jalur-nomor" aria-hidden="true">{{ loop.index }}</span>
+            <span class="jalur-judul">{{ c.judul.split('. ', 1)[-1] }}</span>
+            <span class="jalur-tanda" hidden>sudah dijalankan</span>
+          </button>
+          <div class="jalur-isi" id="isi-{{ c.id }}" hidden>
+            <p>{{ c.penjelasan }}</p>
+            <p class="jalur-topik"><span>Kata kunci:</span> <code>{{ c.topik }}</code></p>
+          </div>
+        </li>
+        {% endfor %}
+      </ol>
+    </nav>
+  </aside>
+
+  <section class="coba-kerja" aria-label="Editor kode">
+    <div class="contoh-ini" aria-live="polite">
+      <div class="contoh-ini-atas">
+        <button type="button" class="tombol biasa kecil" id="sebelumnya" aria-label="Contoh sebelumnya">‹</button>
+        <h2 id="judul-contoh-ini"></h2>
+        <button type="button" class="tombol biasa kecil" id="berikutnya" aria-label="Contoh berikutnya">›</button>
+      </div>
+      <p id="penjelasan-ini"></p>
+    </div>
+    <div class="coba-alat">
+      <button type="button" class="tombol utama" id="jalankan" disabled>
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9-5.5z" fill="currentColor"/></svg>
+        <span id="label-jalankan">Jalankan</span>
+      </button>
+      <span class="pintas"><kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
+      <span class="status-python" id="status-python">Menyiapkan Python…</span>
+      <span class="coba-alat-kanan">
+        <span class="status-simpan" id="status-simpan">Contoh asli</span>
+        <button type="button" class="tombol tipis kecil" id="kembalikan">Kembalikan<span class="lebar-saja"> contoh</span></button>
+        <button type="button" class="tombol tipis kecil" id="kosongkan">Kosongkan<span class="lebar-saja"> editor</span></button>
+      </span>
+    </div>
+
+    <div class="coba-panel">
+      <div class="editor">
+        <div class="kepala"><span id="nama-file">coba.py</span></div>
+        <div class="tombol-kode" id="tombol-kode" aria-label="Sisipkan simbol"></div>
+        <textarea class="kode" id="kode" spellcheck="false" autocapitalize="none" aria-label="Kode Python"></textarea>
+      </div>
+
+      <div class="coba-hasil">
+        <div class="panel" id="panel-keluaran">
+          <h2 class="panel-judul">Keluaran</h2>
+          <pre class="keluaran" id="keluaran" aria-live="polite"></pre>
+          <form class="jawab" id="jawab" hidden autocomplete="off">
+            <label for="jawaban">Program menunggu jawabanmu. Ketik, lalu tekan Kirim.</label>
+            <div class="jawab-baris">
+              <input type="text" id="jawaban" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
+              <button type="submit" class="tombol utama kecil">Kirim</button>
+            </div>
+          </form>
+          <div class="kotak-galat" id="galat" role="alert" hidden></div>
+          <div class="lanjut" id="lanjut" hidden>
+            <span>Sudah jalan. Ubah sedikit kodenya dan lihat bedanya, atau lanjut ke contoh berikutnya.</span>
+            <button type="button" class="tombol garis kecil" id="tombol-lanjut"></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block skrip %}
+<script>
+window.KKA_COBA = {
+  contoh: {{ contoh|tojson }},
+  workerUrl: {{ url_for('static', filename='runner.js', v=2)|tojson }},
+  pyodideUrl: {{ url_for('static', filename='vendor/pyodide/')|tojson }}
+};
+</script>
+<script src="{{ url_for('static', filename='vendor/codemirror/codemirror.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/codemirror/python.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/codemirror/matchbrackets.js') }}"></script>
+<script src="{{ url_for('static', filename='galat.js') }}?v=2"></script>
+<script src="{{ url_for('static', filename='tombolkode.js') }}?v=1"></script>
+<script src="{{ url_for('static', filename='coba.js') }}?v=4"></script>
+{% endblock %}

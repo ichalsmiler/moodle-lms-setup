@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block judul %}KKA{% endblock %} – Latihan Python</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='fonts/fonts.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='kka.css') }}?v=8">
+{% block kepala %}{% endblock %}
+</head>
+<body>
+{% block badan %}
+<header class="atas">
+  {% block atas_kiri %}
+  <div class="atas-kiri">
+    <a class="merek" href="{{ url_for('coba') }}"><b>KKA</b><span>Latihan Python</span></a>
+    <nav class="nav-utama" aria-label="Menu">
+      <a href="{{ url_for('coba') }}" {% if request.endpoint == 'coba' %}aria-current="page"{% endif %}>Coba Python</a>
+      <a href="{{ url_for('daftar') }}" {% if request.endpoint == 'daftar' %}aria-current="page"{% endif %}>Latihan<span class="lebar-saja"> dari guru</span></a>
+    </nav>
+  </div>
+  {% endblock %}
+  <div class="atas-kanan">
+    {% block atas_kanan %}{% endblock %}
+    <a href="{{ LMS }}" style="font-weight:600;text-decoration:none">Buka LMS</a>
+    <span class="nama-pengguna">{{ nama }}</span>
+    <form method="post" action="{{ url_for('keluar') }}"><button class="tombol biasa kecil" type="submit">Keluar</button></form>
+  </div>
+</header>
+{% block isi %}{% endblock %}
+{% endblock %}
+{% block skrip %}{% endblock %}
+</body>
+</html>

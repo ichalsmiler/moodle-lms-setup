@@ -1,0 +1,123 @@
+{% extends "dasar.html" %}
+{% block judul %}{{ t.name }}{% endblock %}
+{% block kepala %}
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/codemirror/codemirror.css') }}">
+{% endblock %}
+{% block atas_kiri %}
+<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;min-width:0">
+  <a href="{{ url_for('daftar') }}" style="font-size:15px;font-weight:600;text-decoration:none">← Daftar latihan</a>
+  <span style="font-size:16px;font-weight:700">{{ t.name }}</span>
+</div>
+{% endblock %}
+{% block atas_kanan %}<span class="status-simpan" id="status-simpan" role="status" aria-live="polite">{% if t.timemodified %}Draf tersimpan {{ t.timemodified|tanggal(tahun=False) }}{% endif %}</span>{% endblock %}
+{% block isi %}
+<div class="kerja">
+  <section class="soal" aria-labelledby="judul-soal">
+    <div>
+      <div style="font-size:14px;color:var(--muted);margin-bottom:6px">{{ t.coursename }}</div>
+      <h1 id="judul-soal">{{ t.name }}</h1>
+      {% set k = keadaan(t) %}
+      <span class="label {{ k[1] }}">{% if t.duedate %}Deadline {{ t.duedate|tanggal }} · {% endif %}{{ k[0] }}</span>
+    </div>
+    <div class="isi-soal">{{ intro }}</div>
+    {% if tests %}
+    <div>
+      <h2 style="margin:0 0 10px;font-size:16px">Contoh</h2>
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <div style="flex:1 1 140px;border:1px solid var(--line);border-radius:8px;overflow:hidden">
+          <div style="padding:6px 12px;font-size:13px;font-weight:600;color:var(--muted);background:var(--bg)">Masukan</div>
+          <pre style="margin:0;padding:10px 12px;font-size:15px;white-space:pre-wrap">{{ tests[0].input or '(tanpa masukan)' }}</pre>
+        </div>
+        <div style="flex:1 1 140px;border:1px solid var(--line);border-radius:8px;overflow:hidden">
+          <div style="padding:6px 12px;font-size:13px;font-weight:600;color:var(--muted);background:var(--bg)">Keluaran</div>
+          <pre style="margin:0;padding:10px 12px;font-size:15px;white-space:pre-wrap">{{ tests[0].output }}</pre>
+        </div>
+      </div>
+    </div>
+    <div class="kotak-catatan"><strong style="color:var(--text)">{{ tests|length }} tes otomatis</strong> membantu kamu mengecek jawaban sebelum dikumpulkan. Tes hanya bantuan: <strong>nilai tetap diberikan guru di LMS.</strong></div>
+    {% endif %}
+    <a href="{{ LMS }}/mod/assign/view.php?id={{ t.cmid }}" style="font-size:15px">Buka tugas ini di LMS (lampiran dari guru)</a>
+  </section>
+
+  <section class="editor-sisi" aria-label="Editor kode">
+    {% if not t.canedit %}<div class="pesan-galat" role="alert">Pengumpulan sudah ditutup. Kamu masih bisa menjalankan kode, tapi tidak bisa menyimpan atau mengumpulkan.</div>{% endif %}
+    <div class="alat">
+      <div class="kiri">
+        <button type="button" class="tombol gelap" id="jalankan" disabled>▶ Jalankan</button>
+        {% if tests %}<button type="button" class="tombol biasa" id="cek" disabled>Cek tes</button>{% endif %}
+        {% if t.canedit %}<button type="button" class="tombol tipis" id="simpan">Simpan draf</button>{% endif %}
+      </div>
+      {% if t.canedit %}<button type="button" class="tombol utama" id="kumpulkan">Kumpulkan ke LMS</button>{% endif %}
+    </div>
+    <div class="editor">
+      <div class="kepala"><span>main.py</span><span id="status-python">Menyiapkan Python…</span></div>
+      <div class="tombol-kode" id="tombol-kode" aria-label="Sisipkan simbol"></div>
+      <textarea class="kode" id="kode" spellcheck="false" autocapitalize="none" aria-label="Kode Python">{{ kode }}</textarea>
+    </div>
+    <div class="bawah">
+      <div class="masukan">
+        <label for="stdin">Masukan program (untuk <code>input()</code>)</label>
+        <textarea id="stdin" rows="4" spellcheck="false">{{ tests[0].input if tests else '' }}</textarea>
+        <small>Satu baris = satu kali input().</small>
+      </div>
+      <div class="panel">
+        <div class="tab" role="tablist">
+          <button role="tab" id="tab-keluaran" aria-selected="true" aria-controls="keluaran">Keluaran</button>
+          {% if tests %}<button role="tab" id="tab-tes" aria-selected="false" aria-controls="hasil-tes">Hasil tes</button>{% endif %}
+        </div>
+        <pre class="keluaran" id="keluaran" role="tabpanel" aria-labelledby="tab-keluaran" aria-live="polite"><span class="redup">Tekan Jalankan untuk melihat keluaran program.</span></pre>
+        <div class="kotak-galat" id="galat" role="alert" hidden></div>
+        {% if tests %}<ul class="daftar-tes" id="hasil-tes" role="tabpanel" aria-labelledby="tab-tes" hidden><li class="redup" style="color:var(--muted)">Tekan Cek tes untuk menjalankan {{ tests|length }} tes.</li></ul>{% endif %}
+      </div>
+    </div>
+  </section>
+</div>
+
+<dialog id="dialog-kumpul" aria-labelledby="dk-judul">
+  <div class="isi-dialog" id="dk-isi">
+    <h2 id="dk-judul">Kumpulkan {{ t.name.split(' — ')[0] }}?</h2>
+    <p style="margin:0 0 16px;color:var(--muted2)">{{ t.name }}{% if t.duedate %} · deadline {{ t.duedate|tanggal }}{% endif %}</p>
+    <div class="ringkas-tes netral" id="dk-tes">Menjalankan tes…</div>
+    <h3 style="margin:0 0 6px;font-size:16px">Yang dikirim ke LMS</h3>
+    <ul>
+      <li>File <code>main.py</code> (kode kamu)</li>
+      {% if tests %}<li>Ringkasan hasil tes, sebagai catatan untuk guru</li>{% endif %}
+    </ul>
+    <p style="margin:0;padding:12px 14px;background:var(--bg);border-radius:8px;font-size:15px">Setelah dikumpulkan, kode <strong>tidak bisa diubah</strong> kecuali guru membukanya lagi.</p>
+    {% if statement %}<label class="pernyataan"><input type="checkbox" id="dk-pernyataan"><span>{{ statement }}</span></label>{% endif %}
+    <div class="pesan-galat" id="dk-galat" role="alert" hidden style="margin-top:14px"></div>
+    <div class="tombol-dialog">
+      <button type="button" class="tombol biasa" id="dk-batal">Batal, cek lagi</button>
+      <button type="button" class="tombol utama" id="dk-kirim">Kumpulkan ke LMS</button>
+    </div>
+  </div>
+  <div class="isi-dialog" id="dk-berhasil" hidden>
+    <h2 style="color:var(--ok)">Terkumpul di LMS</h2>
+    <p style="color:var(--muted2)" id="dk-waktu"></p>
+    <div class="tombol-dialog" style="justify-content:flex-start">
+      <a class="tombol utama" href="{{ url_for('daftar') }}">Kembali ke daftar</a>
+      <a class="tombol tipis" href="{{ url_for('latihan', cmid=t.cmid) }}">Lihat kiriman</a>
+    </div>
+  </div>
+</dialog>
+{% endblock %}
+{% block skrip %}
+<script>
+window.KKA = {
+  cmid: {{ t.cmid }},
+  canedit: {{ 'true' if t.canedit else 'false' }},
+  needStatement: {{ 'true' if statement else 'false' }},
+  tests: {{ tests|tojson }},
+  csrf: {{ csrf|tojson }},
+  simpanUrl: {{ url_for('simpan', cmid=t.cmid)|tojson }},
+  workerUrl: {{ url_for('static', filename='runner.js')|tojson }},
+  pyodideUrl: {{ url_for('static', filename='vendor/pyodide/')|tojson }}
+};
+</script>
+<script src="{{ url_for('static', filename='vendor/codemirror/codemirror.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/codemirror/python.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/codemirror/matchbrackets.js') }}"></script>
+<script src="{{ url_for('static', filename='galat.js') }}?v=2"></script>
+<script src="{{ url_for('static', filename='tombolkode.js') }}?v=1"></script>
+<script src="{{ url_for('static', filename='kerjakan.js') }}?v=3"></script>
+{% endblock %}

@@ -1,0 +1,140 @@
+{% extends "dasar.html" %}
+{% block judul %}{{ tugas.name if tugas else 'Simulator' }}{% endblock %}
+{% block kelas_badan %}halaman-lab{% endblock %}
+{% block kepala %}
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/codemirror/codemirror.css') }}">
+{% endblock %}
+{% block badan %}
+<header class="atas">
+  <div class="atas-kiri">
+    <a class="merek" href="{{ url_for('lab') }}" style="text-decoration:none"><b>Lab Arduino</b></a>
+    <nav class="menu" aria-label="Menu">
+      <a href="{{ url_for('lab') }}"{% if not tugas %} aria-current="page"{% endif %}>Simulator bebas</a>
+      <a href="{{ url_for('daftar_tugas') }}"{% if tugas %} aria-current="page"{% endif %}>Tugas</a>
+      {% if admin %}<a href="{{ url_for('admin_contoh') }}">Pengaturan</a>{% endif %}
+    </nav>
+    {% if tugas %}
+    <span class="nama-tugas" title="{{ tugas.coursename }}">{{ tugas.name }}</span>
+    {% else %}
+    <label class="sr" for="nama-proyek">Nama proyek</label>
+    <input id="nama-proyek" class="nama-proyek" type="text" maxlength="80">
+    {% endif %}
+    <span id="status-simpan" class="redup kecil" aria-live="polite"></span>
+  </div>
+  <div class="atas-kanan">
+    {# Mode tugas: hanya Kumpulkan (contoh, mulai ulang, buka/unduh berkas, simpan draf disembunyikan; permintaan user 2026-12-13). #}
+    {% if not tugas %}
+    <label class="sr" for="contoh">Buka contoh</label>
+    <select id="contoh" class="pilih"><option value="">Contoh proyek…</option></select>
+    <button type="button" class="tombol biasa kecil" id="baru">Baru</button>
+    <button type="button" class="tombol biasa kecil" id="buka">Buka berkas</button>
+    <button type="button" class="tombol biasa kecil" id="unduh">Unduh</button>
+    <input type="file" id="berkas" accept=".json,application/json" hidden>
+    {% elif info.canedit %}
+    <button type="button" class="tombol utama kecil" id="kumpulkan">Kumpulkan</button>
+    {% endif %}
+    <span class="redup">{{ nama }}</span>
+    {% if not DEV %}<form method="post" action="{{ url_for('keluar') }}"><button class="tombol tipis kecil" type="submit">Keluar</button></form>{% endif %}
+  </div>
+</header>
+
+<main class="lab">
+  <section class="panel-kode" aria-label="Kode program">
+    <button type="button" class="lipatan" data-buka title="Tampilkan kode"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="m9 5 5 5-5 5M4 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Kode</span></button>
+    {% if tugas %}
+    <details class="soal" id="soal"{% if info.canedit and not info.timemodified %} open{% endif %}>
+      <summary><b>Soal</b> <span class="redup kecil">· {{ tugas.coursename }}{% if tugas.duedate %} · deadline {{ tugas.duedate|tanggal }}{% endif %}</span>
+        {% set k = keadaan(tugas) %}<span class="label {{ k[1] }}">{{ k[0] }}</span></summary>
+      <div class="isi-soal">
+        {% if tugas.status == 'submitted' %}
+        <div class="kotak-info">
+          {% if tugas.graded %}{% set n = nilai_singkat(tugas.grade) %}
+          <p class="nilai">Nilai: <b>{{ n[0] }}</b>{% if n[1] %} / {{ n[1] }}{% endif %}</p>
+          {% else %}<p>Sudah dikumpulkan {{ tugas.timemodified|tanggal }}. Menunggu nilai guru.</p>{% endif %}
+          {% if feedback %}<div class="komentar"><b>Komentar guru</b>{{ feedback }}</div>{% endif %}
+          <p class="kecil redup">Kamu masih bisa menjalankan simulasi, tetapi perubahan tidak dikirim lagi. Minta guru membuka tugas ini kalau ingin mengubah.</p>
+        </div>
+        {% elif not info.canedit %}
+        <div class="kotak-info"><p>Pengumpulan tugas ini sudah ditutup.</p></div>
+        {% endif %}
+        {{ intro }}
+      </div>
+    </details>
+    {% endif %}
+    <div class="bilah">
+      <button type="button" class="tombol utama" id="jalankan" title="Ctrl+Enter">▶ Jalankan</button>
+      <button type="button" class="tombol biasa" id="hentikan" disabled>■ Hentikan</button>
+      <span id="kecepatan" class="redup kecil" aria-live="polite">Simulasi berhenti</span>
+      <button type="button" class="tombol-ikon" id="lipat-kode" title="Sembunyikan kode" aria-label="Sembunyikan panel kode"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M11 5 6 10l5 5M16 5l-5 5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    <div class="kode-wadah"><textarea id="kode" spellcheck="false"></textarea></div>
+    <pre id="keluaran" class="keluaran" aria-live="polite"></pre>
+  </section>
+
+  <section class="panel-rangkaian" aria-label="Rangkaian">
+    <button type="button" class="lipatan" data-buka title="Tampilkan komponen"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M11 5 6 10l5 5M16 5l-5 5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Komponen</span></button>
+    <div class="bilah palet">
+      <div class="menu-komponen">
+        <button type="button" class="tombol biasa kecil" id="tambah-komponen" aria-haspopup="true" aria-expanded="false" aria-controls="palet">+ Tambah komponen <span aria-hidden="true">▾</span></button>
+        <div class="menu-isi" id="palet" role="menu" hidden></div>
+      </div>
+      <button type="button" class="tombol-ikon" id="lipat-rangkaian" title="Sembunyikan komponen" aria-label="Sembunyikan panel komponen"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="m9 5 5 5-5 5M4 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    <div class="kanvas-wadah">
+      <svg id="kanvas" class="kanvas" xmlns="http://www.w3.org/2000/svg" role="application" aria-label="Kanvas rangkaian">
+        <defs>
+          <pattern id="titik" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="0.5" cy="0.5" r="0.8" class="titik"/></pattern>
+        </defs>
+        <rect x="-5000" y="-5000" width="10000" height="10000" fill="url(#titik)"/>
+      </svg>
+      <div id="properti" class="properti" hidden></div>
+      <p id="petunjuk" class="petunjuk">Klik sebuah pin lalu klik pin lain untuk memasang kabel. Geser komponen dengan menyeretnya. Roda mouse untuk zoom.</p>
+      <p id="peringatan" class="peringatan" aria-live="polite"></p>
+    </div>
+    <div class="serial">
+      <div class="serial-atas">
+        <b>Serial Monitor</b>
+        <span class="redup kecil">9600 baud</span>
+        <label class="kecil"><input type="checkbox" id="bisu"> Bisukan buzzer</label>
+        <button type="button" class="tombol tipis kecil" id="serial-bersih">Bersihkan</button>
+      </div>
+      <pre id="serial-keluaran" class="serial-keluaran"></pre>
+      <form id="serial-form" class="serial-form">
+        <label class="sr" for="serial-masukan">Kirim ke Arduino</label>
+        <input id="serial-masukan" type="text" placeholder="Ketik lalu Enter untuk mengirim ke Arduino" autocomplete="off">
+        <select id="serial-akhir" class="pilih" aria-label="Akhir baris">
+          <option value="\n">Baris baru</option><option value="">Tanpa akhir baris</option><option value="\r\n">CR + LF</option>
+        </select>
+        <button class="tombol biasa kecil" type="submit">Kirim</button>
+      </form>
+    </div>
+  </section>
+</main>
+<div id="toast" class="toast" role="status" hidden></div>
+{% if tugas and info.canedit %}
+<dialog id="dialog-kumpul" class="dialog">
+  <form method="dialog">
+    <h2>Kumpulkan tugas?</h2>
+    <p>Kode, rangkaian, dan gambar rangkaian akan dikirim ke LMS untuk dinilai guru. Setelah dikumpulkan, tugas tidak bisa diubah lagi kecuali guru membukanya.</p>
+    {% if info.statement %}<label class="pernyataan"><input type="checkbox" id="setuju"> <span>{{ statement }}</span></label>{% endif %}
+    <div class="aksi">
+      <button class="tombol biasa" value="batal">Batal</button>
+      <button class="tombol utama" value="kumpul" id="konfirmasi-kumpul">Ya, kumpulkan</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
+<script type="application/json" id="data-contoh">{{ {"sembunyi": sembunyi, "admin": admin}|tojson }}</script>
+{% if tugas %}<script type="application/json" id="data-tugas">{{ info|tojson }}</script>{% endif %}
+{% endblock %}
+{% block skrip %}
+<script src="{{ url_for('static', filename='vendor/codemirror/codemirror.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/codemirror/mode/clike/clike.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/codemirror/addon/edit/matchbrackets.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/codemirror/addon/edit/closebrackets.js') }}"></script>
+<script>
+// Nilai akhir baris di <option> ditulis sebagai teks; ubah menjadi karakter sebenarnya.
+document.querySelectorAll('#serial-akhir option').forEach(function (o) { o.value = o.value.replace(/\\r/g, '\r').replace(/\\n/g, '\n'); });
+</script>
+<script type="module" src="{{ url_for('static', filename='sim/lab.js') }}?v=12"></script>
+{% endblock %}

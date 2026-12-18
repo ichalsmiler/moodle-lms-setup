@@ -1,0 +1,42 @@
+{% extends "dasar.html" %}
+{% block judul %}Masuk{% endblock %}
+{% block badan %}
+<div class="masuk">
+  <header class="atas polos">
+    <span class="merek"><b>Lab Arduino</b><span>{{ SEKOLAH }}</span></span>
+    <a href="{{ LMS }}" class="tautan-tebal">Buka LMS</a>
+  </header>
+  <main>
+    <div class="isi">
+      <section class="kartu-masuk">
+        <h2>Masuk</h2>
+        <p>Pakai username dan password LMS kamu (sama dengan {{ LMS.split('//')[-1] }}).</p>
+        <form method="post" action="{{ url_for('masuk') }}">
+          <div class="medan">
+            <label for="u">Username LMS</label>
+            <input id="u" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" value="{{ username or '' }}" required>
+          </div>
+          <div class="medan">
+            <label for="p">Password</label>
+            <div class="baris">
+              <input id="p" name="password" type="password" autocomplete="current-password" required>
+              <button type="button" class="tombol biasa" id="lihat" aria-controls="p" aria-pressed="false">Tampilkan</button>
+            </div>
+          </div>
+          {% if galat %}<div class="pesan-galat" role="alert">{{ galat }}</div>{% endif %}
+          <button class="tombol utama" type="submit">Masuk</button>
+        </form>
+        <p class="catatan">Password hanya dipakai untuk masuk ke LMS dan tidak disimpan di web ini.</p>
+      </section>
+    </div>
+  </main>
+</div>
+<script>
+document.getElementById('lihat').addEventListener('click', function () {
+  var p = document.getElementById('p'), show = p.type === 'password';
+  p.type = show ? 'text' : 'password';
+  this.textContent = show ? 'Sembunyikan' : 'Tampilkan';
+  this.setAttribute('aria-pressed', show);
+});
+</script>
+{% endblock %}

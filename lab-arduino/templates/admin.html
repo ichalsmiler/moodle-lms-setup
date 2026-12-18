@@ -1,0 +1,75 @@
+{% extends "dasar.html" %}
+{% block judul %}Pengaturan contoh proyek{% endblock %}
+{% block badan %}
+<header class="atas">
+  <div class="atas-kiri">
+    <a class="merek" href="{{ url_for('lab') }}" style="text-decoration:none"><b>Lab Arduino</b></a>
+    <nav class="menu" aria-label="Menu">
+      <a href="{{ url_for('lab') }}">Simulator bebas</a>
+      <a href="{{ url_for('daftar_tugas') }}">Tugas</a>
+      <a href="{{ url_for('admin_contoh') }}" aria-current="page">Pengaturan</a>
+    </nav>
+  </div>
+  <div class="atas-kanan">
+    <span class="redup">{{ nama }}</span>
+    {% if not DEV %}<form method="post" action="{{ url_for('keluar') }}"><button class="tombol tipis kecil" type="submit">Keluar</button></form>{% endif %}
+  </div>
+</header>
+<main class="halaman">
+  <section class="bagian" aria-labelledby="judul-contoh">
+    <h1 id="judul-contoh">Contoh proyek untuk siswa</h1>
+    <p class="redup">Centang contoh yang boleh dibuka siswa dari menu "Contoh proyek". Contoh yang tidak dicentang
+      tidak muncul di menu siswa. Kalau tidak ada yang dicentang, menu "Contoh proyek" disembunyikan dari siswa.
+      Admin tetap melihat semua contoh.</p>
+    <div class="admin-aksi">
+      <button type="button" class="tombol biasa kecil" id="semua">Centang semua</button>
+      <button type="button" class="tombol biasa kecil" id="kosong">Kosongkan</button>
+    </div>
+    <ul class="admin-contoh" id="daftar-contoh"></ul>
+    <div class="admin-aksi">
+      <button type="button" class="tombol utama" id="simpan">Simpan</button>
+      <span id="status" class="redup kecil" role="status" aria-live="polite"></span>
+    </div>
+  </section>
+</main>
+<script type="application/json" id="data-sembunyi">{{ sembunyi|tojson }}</script>
+{% endblock %}
+{% block skrip %}
+<script type="module">
+import { EXAMPLES } from '{{ url_for("static", filename="sim/examples.js") }}?v=12';
+const sembunyi = new Set(JSON.parse(document.getElementById('data-sembunyi').textContent));
+const daftar = document.getElementById('daftar-contoh');
+const status = document.getElementById('status');
+for (const e of EXAMPLES) {
+  const li = document.createElement('li');
+  const label = document.createElement('label');
+  const cb = document.createElement('input');
+  cb.type = 'checkbox';
+  cb.value = e.id;
+  cb.checked = !sembunyi.has(e.id);
+  label.append(cb, ' ', e.nama);
+  li.appendChild(label);
+  daftar.appendChild(li);
+}
+const kotak = () => [...daftar.querySelectorAll('input[type=checkbox]')];
+const ubah = () => { status.textContent = 'Belum disimpan'; };
+daftar.addEventListener('change', ubah);
+document.getElementById('semua').addEventListener('click', () => { kotak().forEach((c) => { c.checked = true; }); ubah(); });
+document.getElementById('kosong').addEventListener('click', () => { kotak().forEach((c) => { c.checked = false; }); ubah(); });
+document.getElementById('simpan').addEventListener('click', async () => {
+  status.textContent = 'Menyimpan…';
+  try {
+    const r = await fetch('{{ url_for("api_admin_contoh") }}', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF': document.querySelector('meta[name=csrf]').content },
+      body: JSON.stringify({ sembunyi: kotak().filter((c) => !c.checked).map((c) => c.value) }),
+    });
+    const j = await r.json();
+    const tampil = kotak().filter((c) => c.checked).length;
+    status.textContent = j.ok ? `Tersimpan. Siswa melihat ${tampil} dari ${kotak().length} contoh.` : (j.message || 'Gagal menyimpan.');
+  } catch (err) {
+    status.textContent = 'Gagal menyimpan. Periksa koneksi.';
+  }
+});
+</script>
+{% endblock %}

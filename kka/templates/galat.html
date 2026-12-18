@@ -1,0 +1,8 @@
+{% extends "dasar.html" %}
+{% block judul %}Ada masalah{% endblock %}
+{% block isi %}
+<main class="halaman">
+  <div class="pesan-galat" role="alert">{{ pesan }}</div>
+  <p><a href="{{ url_for('daftar') }}">Kembali ke daftar latihan</a></p>
+</main>
+{% endblock %}
