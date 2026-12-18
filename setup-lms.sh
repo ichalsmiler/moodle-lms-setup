@@ -245,6 +245,9 @@ langkah "9/10 Pengaturan sekolah, cron dan pembersihan"
 sudo_www php "$SETUP/files/sembunyikan-participants.php"
 # Web service untuk lab virtual (Lab Arduino, Web KKA): siswa harus bisa membuat token layanan kka.
 sudo_www php "$SETUP/files/aktifkan-webservice.php"
+# Halaman login: sembunyikan teks "Welcome back" dan "Log in to <nama situs>" (SCSS tema Boost).
+sudo_www php /var/www/moodle/admin/cli/cfg.php --component=theme_boost --name=scss \
+    --set='.loginform > h1.h2, .loginform > h1.h2 + p.text-muted { display: none; }'
 echo '* * * * * www-data /usr/bin/php /var/www/moodle/admin/cli/cron.php >/dev/null 2>&1' > /etc/cron.d/moodle
 chmod 644 /etc/cron.d/moodle
 sudo_www php /var/www/moodle/admin/cli/purge_caches.php
