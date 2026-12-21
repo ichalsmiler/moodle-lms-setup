@@ -6,9 +6,9 @@
 // - Resistor meneruskan tegangan secara "lemah" ke net yang tidak punya sumber kuat (pull-up/pull-down).
 // - Pull-up internal (INPUT_PULLUP) hanya berlaku kalau net tidak punya sumber lain.
 // - LED menyala kalau anoda lebih tinggi dari katoda; kecerahan mengikuti duty cycle (PWM).
-import { FREQ } from './avr.js?v=13';
-import { PARTS, pinPos, boardGroup, SEGMENTS } from './parts.js?v=13';
-import { LCD1602, dhtBytes, dhtSchedule } from './devices.js?v=13';
+import { FREQ } from './avr.js?v=14';
+import { PARTS, pinPos, boardGroup, SEGMENTS } from './parts.js?v=14';
+import { LCD1602, dhtBytes, dhtSchedule } from './devices.js?v=14';
 
 const UNO_RAIL = { '5V': 5, '3V3': 3.3, VIN: 5, IOREF: 5, 'GND.1': 0, 'GND.2': 0, 'GND.3': 0 };
 

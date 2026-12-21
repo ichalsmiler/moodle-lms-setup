@@ -302,3 +302,9 @@ html.gelap .toast { background: #2B3440; }
 .admin-contoh input { width: 18px; height: 18px; accent-color: var(--primary); }
 .admin-aksi { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
+
+/* Titik pengatur kabel (kabel terpilih; sejak 2026-12-21) */
+.wire-handle { cursor: move; stroke-width: 1.5; }
+.wire-handle.belok { fill: #fff; stroke: var(--primary); }
+.wire-handle.tengah { fill: var(--primary); fill-opacity: .35; stroke: var(--primary); stroke-opacity: .7; }
+.wire-handle:hover { fill: #ffd84d; fill-opacity: 1; stroke: #8a6a00; }

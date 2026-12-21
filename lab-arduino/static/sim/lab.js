@@ -1,9 +1,9 @@
 // Halaman Lab Arduino: editor kode, kanvas rangkaian, kompilasi, simulasi, Serial Monitor.
-import { AVRRunner, FREQ } from './avr.js?v=13';
-import { Simulation } from './sim.js?v=13';
-import { CircuitEditor } from './editor.js?v=13';
-import { PARTS, PALETTE, formatOhm } from './parts.js?v=13';
-import { EXAMPLES, cloneExample } from './examples.js?v=13';
+import { AVRRunner, FREQ } from './avr.js?v=14';
+import { Simulation } from './sim.js?v=14';
+import { CircuitEditor } from './editor.js?v=14';
+import { PARTS, PALETTE, formatOhm } from './parts.js?v=14';
+import { EXAMPLES, cloneExample } from './examples.js?v=14';
 
 const $ = (s) => document.querySelector(s);
 const CSRF = document.querySelector('meta[name=csrf]').content;
@@ -305,9 +305,11 @@ function renderProps(sel) {
     const w = project.circuit.wires.find((x) => x.id === sel.id);
     box.innerHTML = `<h3>Kabel</h3><div class="baris-warna">${['#222222', '#d62828', '#1d9b4c', '#2a6fdb', '#e67700', '#e6b800', '#7048e8', '#ffffff']
       .map((c) => `<button type="button" class="warna${c === w.color ? ' aktif' : ''}" data-c="${c}" style="background:${c}" aria-label="Warna ${c}"></button>`).join('')}</div>
-      <div class="aksi"><button type="button" class="tombol biasa kecil" id="hapus">Hapus kabel</button></div>`;
+      <p class="kecil">Seret titik di kabel untuk mengatur arahnya. Klik dua kali titik belok untuk menghapusnya.</p>
+      <div class="aksi"><button type="button" class="tombol biasa kecil" id="luruskan">Luruskan</button><button type="button" class="tombol biasa kecil" id="hapus">Hapus kabel</button></div>`;
     box.querySelectorAll('.warna').forEach((b) => b.addEventListener('click', () => { editor.setWireColor(w.id, b.dataset.c); renderProps(sel); }));
     box.querySelector('#hapus').addEventListener('click', () => editor.removeSelected());
+    box.querySelector('#luruskan').addEventListener('click', () => editor.straightenWire(w.id));
     return;
   }
   const p = project.circuit.parts.find((x) => x.id === sel.id);
@@ -717,7 +719,7 @@ function openProject(p) {
 // ---------- Tugas: simpan draf dan kumpulkan ke LMS ----------
 // Gaya yang dibutuhkan gambar rangkaian (SVG berdiri sendiri, tanpa lab.css).
 const EXPORT_CSS = `.titik{fill:#D5D1C6}.pl{font:600 7px system-ui,sans-serif;fill:#e6f2f2}.hdr{fill:#1b1d20}
-.pin{fill:#2b2f33;stroke:#d0a84c;stroke-width:1.4}.sel-box,.wire-hit{display:none}
+.pin{fill:#2b2f33;stroke:#d0a84c;stroke-width:1.4}.sel-box,.wire-hit,.wire-handle{display:none}
 .wire-line{fill:none;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}.glow{filter:blur(5px)}
 .bb-hole{fill:#3b3f44;stroke:none}`;
 

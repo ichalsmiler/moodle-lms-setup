@@ -192,5 +192,5 @@
 // Nilai akhir baris di <option> ditulis sebagai teks; ubah menjadi karakter sebenarnya.
 document.querySelectorAll('#serial-akhir option').forEach(function (o) { o.value = o.value.replace(/\\r/g, '\r').replace(/\\n/g, '\n'); });
 </script>
-<script type="module" src="{{ url_for('static', filename='sim/lab.js') }}?v=13"></script>
+<script type="module" src="{{ url_for('static', filename='sim/lab.js') }}?v=14"></script>
 {% endblock %}

@@ -1,5 +1,5 @@
 // Kanvas perakitan: menaruh komponen, menggeser, memutar, menyambung kabel, zoom dan geser tampilan.
-import { PARTS, partSVG, pinPos, pinLabel } from './parts.js?v=13';
+import { PARTS, partSVG, pinPos, pinLabel } from './parts.js?v=14';
 
 const NS = 'http://www.w3.org/2000/svg';
 const GRID = 10;
@@ -111,10 +111,38 @@ export class CircuitEditor {
       g.dataset.wire = w.id;
       const sel = this.sel?.kind === 'wire' && this.sel.id === w.id;
       g.setAttribute('class', 'wire' + (sel ? ' terpilih' : ''));
-      g.innerHTML = `<polyline class="wire-hit" points="${d}"/><polyline class="wire-line" points="${d}" stroke="${w.color}"/>`
+      let html = `<polyline class="wire-hit" points="${d}"/><polyline class="wire-line" points="${d}" stroke="${w.color}"/>`
         + `<circle cx="${pts[0][0]}" cy="${pts[0][1]}" r="3" fill="${w.color}"/><circle cx="${pts[pts.length - 1][0]}" cy="${pts[pts.length - 1][1]}" r="3" fill="${w.color}"/>`;
+      // Kabel terpilih: titik belok (seret untuk memindah, klik dua kali untuk menghapus) dan
+      // titik tengah tiap ruas (seret untuk membuat belokan baru). Sejak 2026-12-21.
+      if (sel) {
+        const r = 5 / Math.max(0.6, this.view.k);
+        for (let i = 0; i < pts.length - 1; i++) {
+          const mx = (pts[i][0] + pts[i + 1][0]) / 2;
+          const my = (pts[i][1] + pts[i + 1][1]) / 2;
+          if (Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]) > 4 * r) {
+            html += `<circle class="wire-handle tengah" data-seg="${i}" cx="${mx}" cy="${my}" r="${r * 0.8}"><title>Seret untuk membelokkan kabel</title></circle>`;
+          }
+        }
+        for (let i = 1; i < pts.length - 1; i++) {
+          html += `<circle class="wire-handle belok" data-bend="${i}" cx="${pts[i][0]}" cy="${pts[i][1]}" r="${r}"><title>Seret untuk memindah belokan, klik dua kali untuk menghapus</title></circle>`;
+        }
+      }
+      g.innerHTML = html;
       layer.appendChild(g);
     }
+  }
+
+  // Bentuk kabel sekarang (termasuk belokan otomatis) dijadikan titik belok tetap supaya bisa diubah.
+  fixWirePoints(w) {
+    const pts = this.wirePoints(w);
+    if (pts) w.pts = pts.slice(1, -1).map(([x, y]) => [x, y]);
+    return w.pts;
+  }
+
+  straightenWire(id) {
+    const w = this.circuit.wires.find((x) => x.id === id);
+    if (w) { w.pts = []; this.renderWires(); this.changed('posisi'); }
   }
 
   applyView() {
@@ -151,6 +179,7 @@ export class CircuitEditor {
     const p = this.toWorld(cx, cy);
     this.view = { k: nk, x: p[0] - (p[0] - x) * (k / nk), y: p[1] - (p[1] - y) * (k / nk) };
     this.applyView();
+    if (this.sel?.kind === 'wire') this.renderWires();
   }
 
   toWorld(clientX, clientY) {
@@ -320,6 +349,18 @@ export class CircuitEditor {
       if (e.button === 2) { this.cancelWire(); return; }
       if (e.button !== 0) return;
       const world = this.toWorld(e.clientX, e.clientY);
+      // Titik belok kabel terpilih didahulukan daripada pin di dekatnya.
+      const handle = !this.drawing && e.target.closest('.wire-handle');
+      if (handle) {
+        const w = this.circuit.wires.find((x) => x.id === handle.closest('.wire').dataset.wire);
+        this.fixWirePoints(w);
+        // Titik tengah ruas: titik baru baru disisipkan saat benar-benar diseret.
+        const baru = handle.dataset.seg !== undefined;
+        drag = { wire: w, i: baru ? +handle.dataset.seg : +handle.dataset.bend - 1, insert: baru, moved: false };
+        svg.setPointerCapture(e.pointerId);
+        e.preventDefault();
+        return;
+      }
       const pinEl = e.target.closest('.pin');
       const partEl = e.target.closest('.part');
       const wireEl = e.target.closest('.wire');
@@ -366,7 +407,16 @@ export class CircuitEditor {
       const world = this.toWorld(e.clientX, e.clientY);
       if (this.drawing) this.drawTemp(world);
       if (!drag) return;
-      if (drag.pan) {
+      if (drag.wire) {
+        const p = [snap(world[0]), snap(world[1])];
+        const old = drag.insert ? null : drag.wire.pts[drag.i];
+        if (drag.insert) { drag.wire.pts.splice(drag.i, 0, p); drag.insert = false; }
+        if (!old || old[0] !== p[0] || old[1] !== p[1]) {
+          drag.wire.pts[drag.i] = p;
+          drag.moved = true;
+          this.renderWires();
+        }
+      } else if (drag.pan) {
         this.view.x = drag.vx - (e.clientX - drag.sx) / this.view.k;
         this.view.y = drag.vy - (e.clientY - drag.sy) / this.view.k;
         this.applyView();
@@ -395,6 +445,14 @@ export class CircuitEditor {
     svg.addEventListener('pointerup', end);
     svg.addEventListener('pointercancel', end);
     svg.addEventListener('contextmenu', (e) => e.preventDefault());
+    svg.addEventListener('dblclick', (e) => {
+      const h = e.target.closest('.wire-handle.belok');
+      if (!h) return;
+      const w = this.circuit.wires.find((x) => x.id === h.closest('.wire').dataset.wire);
+      w.pts.splice(+h.dataset.bend - 1, 1);
+      this.renderWires();
+      this.changed('posisi');
+    });
 
     svg.addEventListener('wheel', (e) => {
       e.preventDefault();
