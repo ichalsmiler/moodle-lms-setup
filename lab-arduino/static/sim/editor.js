@@ -1,10 +1,40 @@
 // Kanvas perakitan: menaruh komponen, menggeser, memutar, menyambung kabel, zoom dan geser tampilan.
-import { PARTS, partSVG, pinPos, pinLabel } from './parts.js?v=14';
+import { PARTS, partSVG, pinPos, pinLabel } from './parts.js?v=15';
 
 const NS = 'http://www.w3.org/2000/svg';
 const GRID = 10;
 const snap = (v) => Math.round(v / GRID) * GRID;
 const WIRE_COLORS = ['#1d9b4c', '#2a6fdb', '#e67700', '#c2255c', '#7048e8', '#0c8599', '#e6b800'];
+
+// Jalur kabel selalu mendatar/tegak: pasangan titik yang miring diberi sudut.
+// Ruas pertama keluar dari pin tegak dulu, ruas terakhir masuk ke pin tegak juga (seperti kaki komponen).
+export function orthoPath(pts) {
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {
+    const p = out[out.length - 1];
+    const q = pts[i];
+    if (p[0] !== q[0] && p[1] !== q[1]) {
+      const last = i === pts.length - 1 && pts.length > 2;
+      out.push(last ? [q[0], p[1]] : [p[0], q[1]]);
+    }
+    out.push(q);
+  }
+  return out;
+}
+
+function cleanPath(pts) {
+  const out = [];
+  for (const p of pts) {
+    const q = out[out.length - 1];
+    if (q && q[0] === p[0] && q[1] === p[1]) continue;
+    out.push([p[0], p[1]]);
+  }
+  for (let i = out.length - 2; i > 0; i--) {
+    const [a, b, c] = [out[i - 1], out[i], out[i + 1]];
+    if ((a[0] === b[0] && b[0] === c[0]) || (a[1] === b[1] && b[1] === c[1])) out.splice(i, 1);
+  }
+  return out;
+}
 
 export class CircuitEditor {
   constructor(svg, circuit, opts = {}) {
@@ -95,9 +125,7 @@ export class CircuitEditor {
     const a = pinPos(pa, w.a.pin);
     const b = pinPos(pb, w.b.pin);
     if (!a || !b) return null;
-    const pts = [a, ...(w.pts || []), b];
-    if (!w.pts || !w.pts.length) pts.splice(1, 0, [a[0], b[1]]);
-    return pts;
+    return orthoPath([a, ...(w.pts || []), b]);
   }
 
   renderWires() {
@@ -138,6 +166,12 @@ export class CircuitEditor {
     const pts = this.wirePoints(w);
     if (pts) w.pts = pts.slice(1, -1).map(([x, y]) => [x, y]);
     return w.pts;
+  }
+
+  // Setelah diubah: buang titik dobel dan titik di tengah garis lurus.
+  tidyWire(w) {
+    const pts = this.wirePoints(w);
+    if (pts) w.pts = cleanPath(pts).slice(1, -1);
   }
 
   straightenWire(id) {
@@ -317,7 +351,7 @@ export class CircuitEditor {
   drawTemp(world) {
     const d = this.drawing;
     const a = pinPos(this.partById(d.a.part), d.a.pin);
-    const pts = [a, ...d.pts, world];
+    const pts = orthoPath([a, ...d.pts, world]);
     this.layers.temp.innerHTML = `<polyline class="wire-temp" points="${pts.map((p) => p.join(',')).join(' ')}"/>`;
   }
 
@@ -353,10 +387,20 @@ export class CircuitEditor {
       const handle = !this.drawing && e.target.closest('.wire-handle');
       if (handle) {
         const w = this.circuit.wires.find((x) => x.id === handle.closest('.wire').dataset.wire);
-        this.fixWirePoints(w);
-        // Titik tengah ruas: titik baru baru disisipkan saat benar-benar diseret.
-        const baru = handle.dataset.seg !== undefined;
-        drag = { wire: w, i: baru ? +handle.dataset.seg : +handle.dataset.bend - 1, insert: baru, moved: false };
+        const inner = this.fixWirePoints(w);
+        if (handle.dataset.seg !== undefined) {
+          // Ruas digeser utuh tegak lurus arahnya, jadi kabel tetap lurus mendatar/tegak.
+          // Ruas yang menempel di pin diberi titik baru di pin supaya pin tetap tersambung.
+          const full = this.wirePoints(w);
+          const s = +handle.dataset.seg;
+          const horiz = full[s][1] === full[s + 1][1];
+          let j = s - 1;
+          if (s === 0) { inner.unshift([...full[0]]); j = 0; }
+          if (s + 1 === full.length - 1) inner.push([...full[full.length - 1]]);
+          drag = { wire: w, seg: { j, k: j + 1, horiz }, moved: false };
+        } else {
+          drag = { wire: w, i: +handle.dataset.bend - 1, moved: false };
+        }
         svg.setPointerCapture(e.pointerId);
         e.preventDefault();
         return;
@@ -408,13 +452,34 @@ export class CircuitEditor {
       if (this.drawing) this.drawTemp(world);
       if (!drag) return;
       if (drag.wire) {
-        const p = [snap(world[0]), snap(world[1])];
-        const old = drag.insert ? null : drag.wire.pts[drag.i];
-        if (drag.insert) { drag.wire.pts.splice(drag.i, 0, p); drag.insert = false; }
-        if (!old || old[0] !== p[0] || old[1] !== p[1]) {
-          drag.wire.pts[drag.i] = p;
-          drag.moved = true;
-          this.renderWires();
+        const pts = drag.wire.pts;
+        if (drag.seg) {
+          const { j, k, horiz } = drag.seg;
+          const ax = horiz ? 1 : 0;
+          const v = snap(world[ax]);
+          if (pts[j][ax] !== v || pts[k][ax] !== v) {
+            pts[j][ax] = v; pts[k][ax] = v;
+            drag.moved = true;
+            this.renderWires();
+          }
+        } else {
+          // Titik belok: menempel ke garis titik tetangga (jarak <= 8) supaya ruasnya lurus.
+          const full = [this.wirePoints({ ...drag.wire, pts: [] })[0], ...pts, null];
+          const ends = this.wirePoints(drag.wire);
+          full[full.length - 1] = ends[ends.length - 1];
+          const i = drag.i + 1;
+          let x = snap(world[0]);
+          let y = snap(world[1]);
+          for (const n of [full[i - 1], full[i + 1]]) {
+            if (Math.abs(n[0] - world[0]) <= 8) x = n[0];
+            if (Math.abs(n[1] - world[1]) <= 8) y = n[1];
+          }
+          const old = pts[drag.i];
+          if (old[0] !== x || old[1] !== y) {
+            pts[drag.i] = [x, y];
+            drag.moved = true;
+            this.renderWires();
+          }
         }
       } else if (drag.pan) {
         this.view.x = drag.vx - (e.clientX - drag.sx) / this.view.k;
@@ -438,6 +503,7 @@ export class CircuitEditor {
 
     const end = () => {
       if (drag?.press) this.opts.onPress?.(drag.press, false);
+      if (drag?.wire) { this.tidyWire(drag.wire); this.renderWires(); }
       if (drag?.moved) this.changed('posisi');
       drag = null;
       svg.classList.remove('geser');
@@ -450,6 +516,7 @@ export class CircuitEditor {
       if (!h) return;
       const w = this.circuit.wires.find((x) => x.id === h.closest('.wire').dataset.wire);
       w.pts.splice(+h.dataset.bend - 1, 1);
+      this.tidyWire(w);
       this.renderWires();
       this.changed('posisi');
     });

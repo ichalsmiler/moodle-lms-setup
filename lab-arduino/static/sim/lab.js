@@ -1,9 +1,9 @@
 // Halaman Lab Arduino: editor kode, kanvas rangkaian, kompilasi, simulasi, Serial Monitor.
-import { AVRRunner, FREQ } from './avr.js?v=14';
-import { Simulation } from './sim.js?v=14';
-import { CircuitEditor } from './editor.js?v=14';
-import { PARTS, PALETTE, formatOhm } from './parts.js?v=14';
-import { EXAMPLES, cloneExample } from './examples.js?v=14';
+import { AVRRunner, FREQ } from './avr.js?v=15';
+import { Simulation } from './sim.js?v=15';
+import { CircuitEditor } from './editor.js?v=15';
+import { PARTS, PALETTE, formatOhm } from './parts.js?v=15';
+import { EXAMPLES, cloneExample } from './examples.js?v=15';
 
 const $ = (s) => document.querySelector(s);
 const CSRF = document.querySelector('meta[name=csrf]').content;
