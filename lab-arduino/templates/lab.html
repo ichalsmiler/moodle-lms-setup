@@ -3,48 +3,135 @@
 {% block kelas_badan %}halaman-lab{% endblock %}
 {% block kepala %}
 <link rel="stylesheet" href="{{ url_for('static', filename='vendor/codemirror/codemirror.css') }}">
+<script>try { if (localStorage.getItem('lab-arduino:tema') === 'gelap') document.documentElement.classList.add('gelap'); } catch (e) {}</script>
 {% endblock %}
 {% block badan %}
-<header class="atas">
+{# Tata letak mengikuti KANVAS (permintaan user 2026-12-21): bilah atas, kanvas penuh, alat di kiri, zoom di kanan,
+   kode di panel kanan yang bisa ditutup, Serial Monitor di bawah kanvas. #}
+<header class="atas bilah-atas">
   <div class="atas-kiri">
-    <a class="merek" href="{{ url_for('lab') }}" style="text-decoration:none"><b>Lab Arduino</b></a>
-    <nav class="menu" aria-label="Menu">
-      <a href="{{ url_for('lab') }}"{% if not tugas %} aria-current="page"{% endif %}>Simulator bebas</a>
-      <a href="{{ url_for('daftar_tugas') }}"{% if tugas %} aria-current="page"{% endif %}>Tugas</a>
-      {% if admin %}<a href="{{ url_for('admin_contoh') }}">Pengaturan</a>{% endif %}
-    </nav>
+    <a class="merek" href="{{ url_for('lab') }}" title="Simulator bebas">
+      <svg class="logo" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0E7C66"/><circle cx="11" cy="16" r="6" fill="none" stroke="#fff" stroke-width="3"/><circle cx="21" cy="16" r="6" fill="none" stroke="#fff" stroke-width="3"/></svg>
+      <b>Lab Arduino</b>
+    </a>
+    <button type="button" class="tombol jalan kecil" id="jalankan" title="Jalankan / hentikan simulasi (Ctrl+Enter)"><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path class="ikon-jalan" d="M5 3.5v13l11-6.5z" fill="currentColor"/><rect class="ikon-henti" x="4" y="4" width="12" height="12" rx="1.5" fill="currentColor"/></svg><span>Run</span></button>
+    <button type="button" class="tombol-ikon" id="urung" title="Urungkan (Ctrl+Z)" aria-label="Urungkan" disabled><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M7 5 3 9l4 4M3.5 9H12a4.5 4.5 0 0 1 0 9h-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button type="button" class="tombol-ikon" id="ulang" title="Ulangi (Ctrl+Shift+Z)" aria-label="Ulangi" disabled><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="m13 5 4 4-4 4M16.5 9H8a4.5 4.5 0 0 0 0 9h2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     {% if tugas %}
     <span class="nama-tugas" title="{{ tugas.coursename }}">{{ tugas.name }}</span>
     {% else %}
     <label class="sr" for="nama-proyek">Nama proyek</label>
     <input id="nama-proyek" class="nama-proyek" type="text" maxlength="80">
     {% endif %}
-    <span id="status-simpan" class="redup kecil" aria-live="polite"></span>
+    <span id="status-simpan" class="redup kecil status-simpan" aria-live="polite"></span>
   </div>
   <div class="atas-kanan">
-    {# Mode tugas: hanya Kumpulkan (contoh, mulai ulang, buka/unduh berkas, simpan draf disembunyikan; permintaan user 2026-12-13). #}
-    {% if not tugas %}
-    <label class="sr" for="contoh">Buka contoh</label>
-    <select id="contoh" class="pilih"><option value="">Contoh proyek…</option></select>
-    <button type="button" class="tombol biasa kecil" id="baru">Baru</button>
-    <button type="button" class="tombol biasa kecil" id="buka">Buka berkas</button>
-    <button type="button" class="tombol biasa kecil" id="unduh">Unduh</button>
-    <input type="file" id="berkas" accept=".json,application/json" hidden>
-    {% elif info.canedit %}
+    <button type="button" class="tombol-ikon" id="tema" title="Ganti tema terang/gelap" aria-label="Ganti tema"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor"/></svg></button>
+    {# Mode tugas: contoh, buka/unduh berkas disembunyikan (permintaan user 2026-12-13). #}
+    {% if tugas %}
+    <button type="button" class="tombol biasa kecil" id="tombol-soal" aria-pressed="false"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 2.5h7l3.5 3.5v11.5H5zM12 2.5V6h3.5M7.5 10h5M7.5 13h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>Soal</button>
+    {% else %}
+    <button type="button" class="tombol biasa kecil" id="tombol-contoh"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M3.5 4.5h5a2 2 0 0 1 2 2v10a1.5 1.5 0 0 0-1.5-1.5h-5.5zM16.5 4.5h-5a2 2 0 0 0-2 2v10a1.5 1.5 0 0 1 1.5-1.5h5.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>Contoh</button>
+    <div class="menu-lepas">
+      <button type="button" class="tombol biasa kecil" id="tombol-file" aria-haspopup="true" aria-expanded="false" aria-controls="menu-file"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 2.5h7l3.5 3.5v11.5H5zM12 2.5V6h3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>File</button>
+      <div class="menu-turun" id="menu-file" role="menu" hidden>
+        <button type="button" role="menuitem" class="menu-item" id="baru">Proyek baru</button>
+        <button type="button" role="menuitem" class="menu-item" id="buka">Buka berkas .json…</button>
+        <button type="button" role="menuitem" class="menu-item" id="unduh">Unduh proyek (.json)</button>
+        <button type="button" role="menuitem" class="menu-item" id="unduh-ino">Unduh kode (.ino)</button>
+        <button type="button" role="menuitem" class="menu-item" id="unduh-png">Unduh gambar rangkaian (.png)</button>
+      </div>
+      <input type="file" id="berkas" accept=".json,application/json" hidden>
+    </div>
+    {% endif %}
+    <button type="button" class="tombol biasa kecil" id="tombol-serial" aria-pressed="false"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="m4 6 4 4-4 4M10 15h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Serial<span class="titik-baru" hidden></span></button>
+    <button type="button" class="tombol biasa kecil" id="tombol-kode" aria-pressed="true"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M7 6 3 10l4 4M13 6l4 4-4 4M11 4 9 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Kode</button>
+    {% if tugas and info.canedit %}
     <button type="button" class="tombol utama kecil" id="kumpulkan">Kumpulkan</button>
     {% endif %}
-    <span class="redup">{{ nama }}</span>
+    <nav class="menu" aria-label="Menu">
+      <a href="{{ url_for('lab') }}"{% if not tugas %} aria-current="page"{% endif %}>Simulator</a>
+      <a href="{{ url_for('daftar_tugas') }}"{% if tugas %} aria-current="page"{% endif %}>Tugas</a>
+      {% if admin %}<a href="{{ url_for('admin_contoh') }}">Pengaturan</a>{% endif %}
+    </nav>
+    <span class="redup kecil nama-pengguna">{{ nama }}</span>
     {% if not DEV %}<form method="post" action="{{ url_for('keluar') }}"><button class="tombol tipis kecil" type="submit">Keluar</button></form>{% endif %}
   </div>
 </header>
 
 <main class="lab">
-  <section class="panel-kode" aria-label="Kode program">
-    <button type="button" class="lipatan" data-buka title="Tampilkan kode"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="m9 5 5 5-5 5M4 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Kode</span></button>
+  <section class="area-kanvas" aria-label="Rangkaian">
+    <div class="kanvas-wadah">
+      <svg id="kanvas" class="kanvas" xmlns="http://www.w3.org/2000/svg" role="application" aria-label="Kanvas rangkaian">
+        <defs>
+          <pattern id="titik" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="0.5" cy="0.5" r="0.8" class="titik"/></pattern>
+        </defs>
+        <rect x="-5000" y="-5000" width="10000" height="10000" fill="url(#titik)"/>
+      </svg>
+
+      <div class="alat-kiri" role="toolbar" aria-label="Alat">
+        <button type="button" class="alat" id="tambah-komponen" aria-expanded="false" aria-controls="panel-komponen" title="Tambah komponen"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Komponen</span></button>
+        <button type="button" class="alat" id="alat-kabel" aria-expanded="false" aria-controls="panel-kabel" title="Kabel: warna dan cara memasang"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="19" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="19" cy="5" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6.5 17.5C10 14 8 10 12 9s4-2 5.5-2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Kabel</span></button>
+        <button type="button" class="alat" id="alat-catatan" title="Tambah catatan teks di kanvas"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Catatan</span></button>
+      </div>
+
+      <div class="panel-lepas panel-komponen" id="panel-komponen" hidden>
+        <div class="panel-lepas-atas"><b>Komponen <span class="redup" id="jumlah-komponen"></span></b><button type="button" class="tutup" data-tutup="panel-komponen" aria-label="Tutup">×</button></div>
+        <input type="search" id="cari-komponen" class="cari" placeholder="Cari LED, sensor, LCD…" autocomplete="off" aria-label="Cari komponen">
+        <div class="chip-baris" id="kategori" role="group" aria-label="Kelompok"></div>
+        <div class="daftar-komponen" id="palet" role="list"></div>
+      </div>
+
+      <div class="panel-lepas panel-kabel" id="panel-kabel" hidden>
+        <div class="panel-lepas-atas"><b>Kabel</b><button type="button" class="tutup" data-tutup="panel-kabel" aria-label="Tutup">×</button></div>
+        <ol class="langkah">
+          <li>Klik sebuah pin (Arduino, komponen, atau lubang breadboard).</li>
+          <li>Klik area kosong untuk membuat belokan.</li>
+          <li>Klik pin tujuan. <kbd>Esc</kbd> atau klik kanan untuk batal.</li>
+        </ol>
+        <p class="kecil redup">Warna kabel baru:</p>
+        <div class="baris-warna" id="warna-kabel"></div>
+        <p class="kecil redup">Otomatis: kabel ke GND hitam, ke 5V merah.</p>
+      </div>
+
+      <div class="alat-kanan" role="toolbar" aria-label="Tampilan">
+        <button type="button" class="tombol-ikon" id="perbesar" title="Perbesar" aria-label="Perbesar"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m13 13 4 4M6 8.5h5M8.5 6v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+        <button type="button" class="tombol-ikon" id="perkecil" title="Perkecil" aria-label="Perkecil"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m13 13 4 4M6 8.5h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+        <button type="button" class="tombol-ikon" id="pas-layar" title="Pas ke layar" aria-label="Pas ke layar"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+
+      <div id="properti" class="properti" hidden></div>
+      <p id="peringatan" class="peringatan" aria-live="polite"></p>
+      <p id="petunjuk" class="petunjuk">Klik pin lalu klik pin lain untuk memasang kabel. Seret komponen untuk memindahkan. Roda mouse untuk zoom.</p>
+      <span id="kecepatan" class="kecepatan redup kecil" aria-live="polite"></span>
+    </div>
+
+    <div class="serial" id="serial" hidden>
+      <div class="serial-atas">
+        <b>Serial Monitor</b> <span class="redup kecil">(9600 baud)</span>
+        <label class="kecil"><input type="checkbox" id="gulir-otomatis" checked> Gulir otomatis</label>
+        <label class="kecil"><input type="checkbox" id="bisu"> Bisukan buzzer</label>
+        <button type="button" class="tombol biasa kecil" id="serial-bersih">Bersihkan</button>
+        <button type="button" class="tutup" id="serial-tutup" aria-label="Tutup Serial Monitor">×</button>
+      </div>
+      <pre id="serial-keluaran" class="serial-keluaran"></pre>
+      <form id="serial-form" class="serial-form">
+        <label class="sr" for="serial-masukan">Kirim ke Arduino</label>
+        <input id="serial-masukan" type="text" placeholder="Ketik perintah ke Arduino lalu tekan Enter…" autocomplete="off">
+        <select id="serial-akhir" class="pilih" aria-label="Akhir baris">
+          <option value="\n">Baris baru</option><option value="">Tanpa akhir baris</option><option value="\r\n">CR + LF</option>
+        </select>
+        <button class="tombol utama kecil" type="submit">Kirim</button>
+      </form>
+    </div>
+  </section>
+
+  <aside class="panel-kode" id="panel-kode" aria-label="Kode program">
     {% if tugas %}
-    <details class="soal" id="soal"{% if info.canedit and not info.timemodified %} open{% endif %}>
-      <summary><b>Soal</b> <span class="redup kecil">· {{ tugas.coursename }}{% if tugas.duedate %} · deadline {{ tugas.duedate|tanggal }}{% endif %}</span>
-        {% set k = keadaan(tugas) %}<span class="label {{ k[1] }}">{{ k[0] }}</span></summary>
+    <section class="soal" id="soal"{% if not (info.canedit and not info.timemodified) %} hidden{% endif %}>
+      <div class="soal-atas"><b>Soal</b> <span class="redup kecil">· {{ tugas.coursename }}{% if tugas.duedate %} · deadline {{ tugas.duedate|tanggal }}{% endif %}</span>
+        {% set k = keadaan(tugas) %}<span class="label {{ k[1] }}">{{ k[0] }}</span>
+        <button type="button" class="tutup" id="soal-tutup" aria-label="Tutup soal">×</button></div>
       <div class="isi-soal">
         {% if tugas.status == 'submitted' %}
         <div class="kotak-info">
@@ -59,58 +146,27 @@
         {% endif %}
         {{ intro }}
       </div>
-    </details>
+    </section>
     {% endif %}
-    <div class="bilah">
-      <button type="button" class="tombol utama" id="jalankan" title="Ctrl+Enter">▶ Jalankan</button>
-      <button type="button" class="tombol biasa" id="hentikan" disabled>■ Hentikan</button>
-      <span id="kecepatan" class="redup kecil" aria-live="polite">Simulasi berhenti</span>
-      <button type="button" class="tombol-ikon" id="lipat-kode" title="Sembunyikan kode" aria-label="Sembunyikan panel kode"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M11 5 6 10l5 5M16 5l-5 5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="bilah-kode">
+      <button type="button" class="tombol biasa kecil" id="periksa" title="Kompilasi saja, tanpa menjalankan"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="m4 10.5 4 4 8-9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Verify</button>
+      <button type="button" class="tombol jalan kecil" id="unggah" title="Kompilasi lalu jalankan (Ctrl+Enter)"><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M5 3.5v13l11-6.5z" fill="currentColor"/></svg>Upload &amp; Run</button>
+      <button type="button" class="tutup" id="kode-tutup" title="Tutup editor kode" aria-label="Tutup editor kode">×</button>
     </div>
+    <div class="info-pin" id="info-pin">Pin terhubung: 0</div>
     <div class="kode-wadah"><textarea id="kode" spellcheck="false"></textarea></div>
-    <pre id="keluaran" class="keluaran" aria-live="polite"></pre>
-  </section>
-
-  <section class="panel-rangkaian" aria-label="Rangkaian">
-    <button type="button" class="lipatan" data-buka title="Tampilkan komponen"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M11 5 6 10l5 5M16 5l-5 5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Komponen</span></button>
-    <div class="bilah palet">
-      <div class="menu-komponen">
-        <button type="button" class="tombol biasa kecil" id="tambah-komponen" aria-haspopup="true" aria-expanded="false" aria-controls="palet">+ Tambah komponen <span aria-hidden="true">▾</span></button>
-        <div class="menu-isi" id="palet" role="menu" hidden></div>
-      </div>
-      <button type="button" class="tombol-ikon" id="lipat-rangkaian" title="Sembunyikan komponen" aria-label="Sembunyikan panel komponen"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="m9 5 5 5-5 5M4 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    </div>
-    <div class="kanvas-wadah">
-      <svg id="kanvas" class="kanvas" xmlns="http://www.w3.org/2000/svg" role="application" aria-label="Kanvas rangkaian">
-        <defs>
-          <pattern id="titik" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="0.5" cy="0.5" r="0.8" class="titik"/></pattern>
-        </defs>
-        <rect x="-5000" y="-5000" width="10000" height="10000" fill="url(#titik)"/>
-      </svg>
-      <div id="properti" class="properti" hidden></div>
-      <p id="petunjuk" class="petunjuk">Klik sebuah pin lalu klik pin lain untuk memasang kabel. Geser komponen dengan menyeretnya. Roda mouse untuk zoom.</p>
-      <p id="peringatan" class="peringatan" aria-live="polite"></p>
-    </div>
-    <div class="serial">
-      <div class="serial-atas">
-        <b>Serial Monitor</b>
-        <span class="redup kecil">9600 baud</span>
-        <label class="kecil"><input type="checkbox" id="bisu"> Bisukan buzzer</label>
-        <button type="button" class="tombol tipis kecil" id="serial-bersih">Bersihkan</button>
-      </div>
-      <pre id="serial-keluaran" class="serial-keluaran"></pre>
-      <form id="serial-form" class="serial-form">
-        <label class="sr" for="serial-masukan">Kirim ke Arduino</label>
-        <input id="serial-masukan" type="text" placeholder="Ketik lalu Enter untuk mengirim ke Arduino" autocomplete="off">
-        <select id="serial-akhir" class="pilih" aria-label="Akhir baris">
-          <option value="\n">Baris baru</option><option value="">Tanpa akhir baris</option><option value="\r\n">CR + LF</option>
-        </select>
-        <button class="tombol biasa kecil" type="submit">Kirim</button>
-      </form>
-    </div>
-  </section>
+    <pre id="keluaran" class="keluaran" aria-live="polite">Klik Verify untuk memeriksa kode, atau Upload &amp; Run untuk langsung menjalankan simulasi.</pre>
+  </aside>
 </main>
+
 <div id="toast" class="toast" role="status" hidden></div>
+
+{% if not tugas %}
+<dialog id="dialog-contoh" class="dialog lebar" aria-labelledby="judul-contoh">
+  <div class="dialog-atas"><h2 id="judul-contoh">Contoh rangkaian</h2><button type="button" class="tutup" data-tutup-dialog aria-label="Tutup">×</button></div>
+  <div class="kisi-contoh" id="kisi-contoh"></div>
+</dialog>
+{% endif %}
 {% if tugas and info.canedit %}
 <dialog id="dialog-kumpul" class="dialog">
   <form method="dialog">
@@ -136,5 +192,5 @@
 // Nilai akhir baris di <option> ditulis sebagai teks; ubah menjadi karakter sebenarnya.
 document.querySelectorAll('#serial-akhir option').forEach(function (o) { o.value = o.value.replace(/\\r/g, '\r').replace(/\\n/g, '\n'); });
 </script>
-<script type="module" src="{{ url_for('static', filename='sim/lab.js') }}?v=12"></script>
+<script type="module" src="{{ url_for('static', filename='sim/lab.js') }}?v=13"></script>
 {% endblock %}

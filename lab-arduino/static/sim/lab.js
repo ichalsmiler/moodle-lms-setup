@@ -1,9 +1,9 @@
 // Halaman Lab Arduino: editor kode, kanvas rangkaian, kompilasi, simulasi, Serial Monitor.
-import { AVRRunner, FREQ } from './avr.js?v=12';
-import { Simulation } from './sim.js?v=12';
-import { CircuitEditor } from './editor.js?v=12';
-import { PARTS, PALETTE, formatOhm } from './parts.js?v=12';
-import { EXAMPLES, cloneExample } from './examples.js?v=12';
+import { AVRRunner, FREQ } from './avr.js?v=13';
+import { Simulation } from './sim.js?v=13';
+import { CircuitEditor } from './editor.js?v=13';
+import { PARTS, PALETTE, formatOhm } from './parts.js?v=13';
+import { EXAMPLES, cloneExample } from './examples.js?v=13';
 
 const $ = (s) => document.querySelector(s);
 const CSRF = document.querySelector('meta[name=csrf]').content;
@@ -109,6 +109,8 @@ const editor = new CircuitEditor($('#kanvas'), project.circuit, {
       for (const p of project.circuit.parts) if (!sim.rt[p.id]) sim.rt[p.id] = {};
       if (kind === 'topologi') sim.invalidate(); else sim.solve(null);
     }
+    recordHistory(kind);
+    updatePinInfo();
     save();
   },
   onSelect: renderProps,
@@ -122,70 +124,178 @@ const editor = new CircuitEditor($('#kanvas'), project.circuit, {
 const petunjukDasar = $('#petunjuk').textContent;
 requestAnimationFrame(() => editor.fit());
 
-// Satu menu "Tambah komponen", dikelompokkan supaya bilah tidak penuh tombol.
+// ---------- Panel Komponen (cari + kelompok, seperti KANVAS) ----------
+const KOMPONEN = {
+  uno: ['Papan', 'ATmega328P, 14 pin digital, 6 analog'],
+  breadboard: ['Papan', 'Setengah ukuran, 30 kolom, rel + dan −'],
+  resistor: ['Dasar', 'Hambatan 100 Ω sampai 10 kΩ'],
+  led: ['Keluaran', '6 warna, pasang dengan resistor'],
+  rgb: ['Keluaran', 'Katoda atau anoda bersama'],
+  buzzer: ['Keluaran', 'Buzzer pasif, berbunyi dengan tone()'],
+  servo: ['Keluaran', 'Sudut 0–180°, library Servo'],
+  seg7: ['Tampilan', 'Seven segment 1 digit'],
+  lcd: ['Tampilan', 'LCD 16×2 karakter, I2C 0x27/0x3F'],
+  button: ['Masukan', 'Push button, klik untuk menekan'],
+  pot: ['Masukan', 'Hambatan putar, dibaca analogRead()'],
+  ldr: ['Sensor', 'Modul sensor cahaya, keluaran AO'],
+  ultrasonic: ['Sensor', 'HC-SR04, jarak 2–400 cm'],
+  dht: ['Sensor', 'Suhu dan kelembapan DHT11/DHT22'],
+};
+const KELOMPOK = ['Semua', 'Papan', 'Dasar', 'Keluaran', 'Tampilan', 'Masukan', 'Sensor'];
+const daftarKomponen = PALETTE.filter((t) => PARTS[t]).map((t) => ({ type: t, title: PARTS[t].title, grup: KOMPONEN[t]?.[0] || 'Dasar', ket: KOMPONEN[t]?.[1] || '' }));
 const palette = $('#palet');
-const paletBtn = $('#tambah-komponen');
-const PALET_GRUP = [
-  ['Papan', ['uno', 'breadboard']],
-  ['Keluaran', ['led', 'rgb', 'buzzer', 'servo', 'seg7', 'lcd']],
-  ['Masukan dan sensor', ['button', 'pot', 'ldr', 'ultrasonic', 'dht']],
-  ['Lainnya', ['resistor']],
-];
-const sudah = new Set(PALET_GRUP.flatMap(([, t]) => t));
-const sisa = PALETTE.filter((t) => !sudah.has(t));
-if (sisa.length) PALET_GRUP[PALET_GRUP.length - 1][1].push(...sisa);
-for (const [judul, types] of PALET_GRUP) {
-  const grup = document.createElement('div');
-  grup.className = 'menu-grup';
-  grup.setAttribute('role', 'group');
-  grup.setAttribute('aria-label', judul);
-  const h = document.createElement('div');
-  h.className = 'menu-judul';
-  h.textContent = judul;
-  grup.appendChild(h);
-  palette.appendChild(grup);
-  for (const type of types) {
-    if (!PARTS[type]) continue;
+const panelKomponen = $('#panel-komponen');
+const cariKomponen = $('#cari-komponen');
+let kelompokAktif = 'Semua';
+$('#jumlah-komponen').textContent = `(${daftarKomponen.length} jenis)`;
+for (const k of KELOMPOK) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'chip';
+  b.textContent = k;
+  b.setAttribute('aria-pressed', String(k === kelompokAktif));
+  b.addEventListener('click', () => {
+    kelompokAktif = k;
+    $('#kategori').querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', String(c === b)));
+    isiDaftarKomponen();
+  });
+  $('#kategori').appendChild(b);
+}
+function isiDaftarKomponen() {
+  const q = cariKomponen.value.trim().toLowerCase();
+  palette.innerHTML = '';
+  const cocok = daftarKomponen.filter((k) => (kelompokAktif === 'Semua' || k.grup === kelompokAktif)
+    && (!q || (k.title + ' ' + k.ket + ' ' + k.grup).toLowerCase().includes(q)));
+  for (const k of cocok) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.setAttribute('role', 'menuitem');
-    b.className = 'menu-item';
-    b.textContent = PARTS[type].title;
-    b.addEventListener('click', () => {
-      tutupPalet(true);
-      if (type === 'uno' && project.circuit.parts.some((p) => p.type === 'uno')) {
-        toast('Rangkaian sudah punya Arduino Uno. Simulasi hanya menjalankan satu Uno.');
-        return;
-      }
-      editor.addPart(type);
-    });
-    grup.appendChild(b);
+    b.className = 'kartu-komponen';
+    b.setAttribute('role', 'listitem');
+    b.innerHTML = `<span class="kk-atas"><b></b><span class="tag"></span></span><span class="kk-ket"></span>`;
+    b.querySelector('b').textContent = k.title;
+    b.querySelector('.tag').textContent = k.grup;
+    b.querySelector('.kk-ket').textContent = k.ket;
+    b.addEventListener('click', () => tambahKomponen(k.type));
+    palette.appendChild(b);
   }
+  if (!cocok.length) palette.innerHTML = '<p class="kecil redup kosong-kecil">Tidak ada komponen yang cocok.</p>';
 }
-function bukaPalet() {
-  palette.hidden = false;
-  paletBtn.setAttribute('aria-expanded', 'true');
-  palette.querySelector('.menu-item')?.focus();
-}
-function tutupPalet(fokus) {
-  if (palette.hidden) return;
-  palette.hidden = true;
-  paletBtn.setAttribute('aria-expanded', 'false');
-  if (fokus) paletBtn.focus();
-}
-paletBtn.addEventListener('click', () => (palette.hidden ? bukaPalet() : tutupPalet(false)));
-document.addEventListener('pointerdown', (e) => {
-  if (!e.target.closest('.menu-komponen')) tutupPalet(false);
+isiDaftarKomponen();
+cariKomponen.addEventListener('input', isiDaftarKomponen);
+cariKomponen.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); palette.querySelector('.kartu-komponen')?.click(); }
 });
-palette.addEventListener('keydown', (e) => {
-  const items = [...palette.querySelectorAll('.menu-item')];
-  const i = items.indexOf(document.activeElement);
-  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); tutupPalet(true); }
-  else if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
-  else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
-  else if (e.key === 'Tab') tutupPalet(false);
+function tambahKomponen(type) {
+  tutupPanel();
+  if (type === 'uno' && project.circuit.parts.some((p) => p.type === 'uno')) {
+    toast('Rangkaian sudah punya Arduino Uno. Simulasi hanya menjalankan satu Uno.');
+    return;
+  }
+  editor.addPart(type);
+}
+
+// Panel lepas di kiri kanvas (Komponen, Kabel): hanya satu yang terbuka.
+const PANEL_ALAT = { 'panel-komponen': '#tambah-komponen', 'panel-kabel': '#alat-kabel' };
+function bukaPanel(id) {
+  for (const [pid, btn] of Object.entries(PANEL_ALAT)) {
+    const buka = pid === id;
+    $('#' + pid).hidden = !buka;
+    $(btn).setAttribute('aria-expanded', String(buka));
+    $(btn).classList.toggle('aktif', buka);
+  }
+  if (id === 'panel-komponen') { cariKomponen.value = ''; isiDaftarKomponen(); cariKomponen.focus(); }
+}
+function tutupPanel() { bukaPanel(null); }
+$('#tambah-komponen').addEventListener('click', () => (panelKomponen.hidden ? bukaPanel('panel-komponen') : tutupPanel()));
+$('#alat-kabel').addEventListener('click', () => ($('#panel-kabel').hidden ? bukaPanel('panel-kabel') : tutupPanel()));
+document.querySelectorAll('[data-tutup]').forEach((b) => b.addEventListener('click', tutupPanel));
+document.addEventListener('pointerdown', (e) => {
+  if (!e.target.closest('.panel-lepas, .alat-kiri')) tutupPanel();
+  if (!e.target.closest('.menu-lepas')) tutupMenuFile();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && (!panelKomponen.hidden || !$('#panel-kabel').hidden)) { tutupPanel(); e.stopPropagation(); }
+}, true);
+
+// Warna kabel baru (panel Kabel).
+const WARNA_KABEL = [[null, 'Bergiliran'], ['#222222', 'Hitam'], ['#d62828', 'Merah'], ['#1d9b4c', 'Hijau'], ['#2a6fdb', 'Biru'],
+  ['#e67700', 'Oranye'], ['#e6b800', 'Kuning'], ['#7048e8', 'Ungu'], ['#ffffff', 'Putih']];
+for (const [c, nama] of WARNA_KABEL) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'warna' + (c === null ? ' warna-auto aktif' : '');
+  if (c) b.style.background = c;
+  b.title = nama;
+  b.setAttribute('aria-label', 'Warna kabel ' + nama);
+  b.addEventListener('click', () => {
+    editor.wireColor = c;
+    $('#warna-kabel').querySelectorAll('.warna').forEach((x) => x.classList.toggle('aktif', x === b));
+  });
+  $('#warna-kabel').appendChild(b);
+}
+
+// Catatan teks di kanvas.
+$('#alat-catatan').addEventListener('click', () => {
+  tutupPanel();
+  editor.addPart('catatan');
+  requestAnimationFrame(() => { const t = $('#properti textarea'); if (t) { t.focus(); t.select(); } });
 });
 
+// Zoom.
+$('#perbesar').addEventListener('click', () => editor.zoom(1.2));
+$('#perkecil').addEventListener('click', () => editor.zoom(1 / 1.2));
+$('#pas-layar').addEventListener('click', () => editor.fit());
+
+// Jumlah pin Arduino yang tersambung kabel.
+function updatePinInfo() {
+  const uno = project.circuit.parts.find((p) => p.type === 'uno');
+  const pins = new Set();
+  if (uno) for (const w of project.circuit.wires) for (const e of [w.a, w.b]) if (e.part === uno.id) pins.add(e.pin.replace(/^GND\.\d/, 'GND'));
+  const el = $('#info-pin');
+  el.textContent = 'Pin Arduino terhubung: ' + pins.size;
+  el.title = [...pins].join(', ');
+}
+
+// ---------- Urungkan / ulangi (rangkaian) ----------
+// Kode punya urungkan sendiri (Ctrl+Z di editor kode); ini untuk perubahan di kanvas.
+const hist = { undo: [], redo: [], snap: '', kind: '', at: 0 };
+function resetHistory() {
+  hist.undo = []; hist.redo = []; hist.snap = JSON.stringify(project.circuit); hist.kind = '';
+  updateUndoButtons();
+}
+function recordHistory(kind) {
+  const now = JSON.stringify(project.circuit);
+  if (now === hist.snap) return;
+  // Geser slider / ketik catatan berturut-turut dihitung satu langkah.
+  const gabung = kind === 'properti' && hist.kind === 'properti' && Date.now() - hist.at < 1000;
+  if (!gabung) { hist.undo.push(hist.snap); if (hist.undo.length > 100) hist.undo.shift(); }
+  hist.redo = [];
+  hist.snap = now; hist.kind = kind; hist.at = Date.now();
+  updateUndoButtons();
+}
+function updateUndoButtons() {
+  $('#urung').disabled = !hist.undo.length;
+  $('#ulang').disabled = !hist.redo.length;
+}
+function applyCircuit(json) {
+  hist.snap = json; hist.kind = '';
+  project.circuit = JSON.parse(json);
+  editor.setCircuit(project.circuit, false);
+  if (sim) {
+    sim.circuit = project.circuit;
+    for (const p of project.circuit.parts) if (!sim.rt[p.id]) sim.rt[p.id] = {};
+    sim.invalidate();
+  }
+  updatePinInfo();
+  updateUndoButtons();
+  save();
+}
+function undo() { if (hist.undo.length) { hist.redo.push(hist.snap); applyCircuit(hist.undo.pop()); } }
+function redo() { if (hist.redo.length) { hist.undo.push(hist.snap); applyCircuit(hist.redo.pop()); } }
+$('#urung').addEventListener('click', undo);
+$('#ulang').addEventListener('click', redo);
+resetHistory();
+updatePinInfo();
 function renderProps(sel) {
   const box = $('#properti');
   box.innerHTML = '';
@@ -211,12 +321,15 @@ function renderProps(sel) {
         `<option value="${o}"${String(o) === String(v) ? ' selected' : ''}>${pr.format ? pr.format(o) : o}</option>`).join('')}</select></label>`;
     } else if (pr.type === 'range') {
       html += `<label>${pr.label}: <b data-out="${pr.key}">${v}</b><input type="range" data-k="${pr.key}" min="${pr.min}" max="${pr.max}" value="${v}"></label>`;
+    } else if (pr.type === 'text') {
+      html += `<label>${pr.label}<textarea data-k="${pr.key}" rows="4" maxlength="${pr.max || 140}"></textarea></label>`;
     }
   }
   if (p.type === 'button') html += '<p class="kecil">Saat simulasi berjalan, klik dan tahan tombol untuk menekannya.</p>';
   if (def.wheel) html += '<p class="kecil">Bisa juga: arahkan mouse ke komponen lalu putar roda mouse.</p>';
   html += '<div class="aksi"><button type="button" class="tombol biasa kecil" id="putar">Putar (R)</button><button type="button" class="tombol biasa kecil" id="hapus">Hapus (Del)</button></div>';
   box.innerHTML = html;
+  for (const t of box.querySelectorAll('textarea[data-k]')) t.value = p.props[t.dataset.k] || '';
   box.querySelectorAll('[data-k]').forEach((inp) => {
     inp.addEventListener('input', () => {
       const pr = def.props.find((x) => x.key === inp.dataset.k);
@@ -238,28 +351,65 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'Escape') editor.cancelWire();
 });
 
-// ---------- Lipat panel kode / komponen ----------
-// Satu panel bisa diperkecil supaya panel lain memenuhi layar. Pilihan diingat di browser.
-// Kalau panel komponen dilipat, Serial Monitor pindah ke bawah kode supaya tetap terlihat.
+// Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y untuk rangkaian (di luar editor kode dan kolom isian).
+document.addEventListener('keydown', (e) => {
+  const t = e.target;
+  if (!(e.ctrlKey || e.metaKey) || t.closest('.CodeMirror') || /INPUT|SELECT|TEXTAREA/.test(t.tagName)) return;
+  const k = e.key.toLowerCase();
+  if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+  else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); redo(); }
+  else if (k === 'enter') { e.preventDefault(); run(); }
+});
+
+// ---------- Panel kode, Serial, Soal, tema ----------
+// Panel kode di kanan bisa ditutup (tombol Kode di bilah atas membukanya lagi). Pilihan diingat di browser.
 const labEl = $('main.lab');
-const LIPAT = 'lab-arduino:lipat';
-const serialEl = $('.serial');
-function setLipat(mode) {
-  labEl.classList.toggle('kode-kecil', mode === 'kode');
-  labEl.classList.toggle('rangkaian-kecil', mode === 'rangkaian');
-  const tujuan = mode === 'rangkaian' ? $('.panel-kode') : $('.panel-rangkaian');
-  if (serialEl.parentElement !== tujuan) {
-    tujuan.appendChild(serialEl);
+const KODE_KEY = 'lab-arduino:kode';
+function ingat(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* abaikan */ } }
+function baca(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function setKode(buka) {
+  labEl.classList.toggle('tanpa-kode', !buka);
+  $('#tombol-kode').setAttribute('aria-pressed', String(buka));
+  ingat(KODE_KEY, buka ? '1' : '0');
+  requestAnimationFrame(() => { if (buka) cm.refresh(); editor.applyView(); });
+}
+$('#tombol-kode').addEventListener('click', () => setKode(labEl.classList.contains('tanpa-kode')));
+$('#kode-tutup').addEventListener('click', () => setKode(false));
+// Layar sempit: panel kode menutupi kanvas, jadi bawaan tertutup.
+setKode(baca(KODE_KEY) ? baca(KODE_KEY) === '1' : window.innerWidth > 900);
+
+const serialEl = $('#serial');
+let serialDitutup = false; // ditutup sendiri oleh siswa: jangan dibuka otomatis lagi
+function setSerial(buka) {
+  serialEl.hidden = !buka;
+  $('#tombol-serial').setAttribute('aria-pressed', String(buka));
+  if (buka) {
+    $('#tombol-serial .titik-baru').hidden = true;
     const out = $('#serial-keluaran');
     out.scrollTop = out.scrollHeight;
   }
-  try { localStorage.setItem(LIPAT, mode); } catch (e) { /* abaikan */ }
-  requestAnimationFrame(() => { cm.refresh(); editor.applyView(); });
+  requestAnimationFrame(() => editor.applyView());
 }
-$('#lipat-kode').addEventListener('click', () => setLipat('kode'));
-$('#lipat-rangkaian').addEventListener('click', () => { tutupPalet(false); setLipat('rangkaian'); });
-document.querySelectorAll('.lipatan').forEach((b) => b.addEventListener('click', () => setLipat('')));
-setLipat((() => { try { return localStorage.getItem(LIPAT) || ''; } catch (e) { return ''; } })());
+$('#tombol-serial').addEventListener('click', () => { const b = serialEl.hidden; if (!b) serialDitutup = true; setSerial(b); });
+$('#serial-tutup').addEventListener('click', () => { serialDitutup = true; setSerial(false); });
+
+if ($('#soal')) {
+  const soal = $('#soal');
+  const setSoal = (buka) => {
+    soal.hidden = !buka;
+    $('#tombol-soal').setAttribute('aria-pressed', String(buka));
+    if (buka && labEl.classList.contains('tanpa-kode')) setKode(true);
+    requestAnimationFrame(() => cm.refresh());
+  };
+  setSoal(!soal.hidden);
+  $('#tombol-soal').addEventListener('click', () => setSoal(soal.hidden));
+  $('#soal-tutup').addEventListener('click', () => setSoal(false));
+}
+
+$('#tema').addEventListener('click', () => {
+  const gelap = document.documentElement.classList.toggle('gelap');
+  ingat('lab-arduino:tema', gelap ? 'gelap' : 'terang');
+});
 
 // ---------- Serial Monitor ----------
 const serialOut = $('#serial-keluaran');
@@ -271,10 +421,13 @@ function serialAppend(text) {
     serialFlush = true;
     requestAnimationFrame(() => {
       serialFlush = false;
-      const atBottom = serialOut.scrollTop + serialOut.clientHeight >= serialOut.scrollHeight - 20;
+      // Data Serial pertama: buka Serial Monitor (kecuali siswa sudah menutupnya), atau beri titik di tombol.
+      if (serialEl.hidden) {
+        if (!serialDitutup) setSerial(true); else $('#tombol-serial .titik-baru').hidden = false;
+      }
       serialOut.textContent = (serialOut.textContent + serialBuf).slice(-20000);
       serialBuf = '';
-      if (atBottom) serialOut.scrollTop = serialOut.scrollHeight;
+      if ($('#gulir-otomatis').checked) serialOut.scrollTop = serialOut.scrollHeight;
     });
   }
 }
@@ -313,15 +466,13 @@ function silence() { for (const v of voices.values()) v.gain.gain.value = 0; }
 let runner = null;
 let sim = null;
 let raf = 0;
+let compiling = false;
 
-async function run() {
-  stop();
+// Kompilasi di server. Mengembalikan hasil (hex) atau null kalau gagal.
+async function compile() {
   const out = $('#keluaran');
   out.textContent = 'Mengompilasi…';
   out.className = 'keluaran';
-  setRunning('kompilasi');
-  if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audio = null; } }
-  audio?.resume?.();
   let data;
   try {
     const r = await fetch(BASE + 'api/compile', {
@@ -329,7 +480,7 @@ async function run() {
       body: JSON.stringify({ code: cm.getValue() }),
     });
     data = await r.json();
-    if (data.relogin) { location.href = BASE; return; }
+    if (data.relogin) { location.href = BASE; return null; }
   } catch (e) {
     data = { ok: false, output: 'Server tidak bisa dihubungi. Periksa koneksi lalu coba lagi.' };
   }
@@ -337,11 +488,37 @@ async function run() {
     out.textContent = data.output || 'Kompilasi gagal.';
     out.className = 'keluaran galat';
     markErrors(out.textContent);
-    setRunning(false);
-    return;
+    if (labEl.classList.contains('tanpa-kode')) setKode(true);
+    return null;
   }
   clearErrorMarks();
   out.textContent = (data.output || 'Berhasil dikompilasi.') + (data.cached ? '\n(hasil kompilasi sebelumnya dipakai ulang)' : '');
+  out.className = 'keluaran ok';
+  return data;
+}
+
+// Verify: kompilasi saja.
+async function verify() {
+  if (compiling) return;
+  compiling = true;
+  setRunning(sim ? true : 'kompilasi');
+  const data = await compile();
+  compiling = false;
+  setRunning(!!sim);
+  if (data) $('#keluaran').textContent = 'Kode benar, siap dijalankan.\n' + $('#keluaran').textContent;
+}
+
+// Upload & Run: kompilasi lalu jalankan.
+async function run() {
+  if (compiling) return;
+  stop();
+  compiling = true;
+  setRunning('kompilasi');
+  if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audio = null; } }
+  audio?.resume?.();
+  const data = await compile();
+  compiling = false;
+  if (!data) { setRunning(false); return; }
   serialOut.textContent = '';
   serialBuf = '';
   runner = new AVRRunner(data.hex);
@@ -399,51 +576,119 @@ function stop() {
 
 function setRunning(state) {
   const jalan = $('#jalankan');
+  const berjalan = state === true;
   jalan.disabled = state === 'kompilasi';
-  jalan.textContent = state === true ? '↻ Ulangi' : state === 'kompilasi' ? 'Mengompilasi…' : '▶ Jalankan';
-  $('#hentikan').disabled = state !== true;
-  $('#kecepatan').textContent = state === true ? 'Berjalan…' : state === 'kompilasi' ? '' : 'Simulasi berhenti';
-  document.body.classList.toggle('berjalan', state === true);
+  jalan.classList.toggle('berhenti', berjalan);
+  jalan.querySelector('span').textContent = berjalan ? 'Stop' : state === 'kompilasi' ? 'Kompilasi…' : 'Run';
+  $('#unggah').disabled = state === 'kompilasi';
+  $('#periksa').disabled = state === 'kompilasi';
+  $('#kecepatan').textContent = berjalan ? 'Berjalan…' : '';
+  document.body.classList.toggle('berjalan', berjalan);
 }
 
-$('#jalankan').addEventListener('click', run);
-$('#hentikan').addEventListener('click', stop);
+$('#jalankan').addEventListener('click', () => (sim ? stop() : run()));
+$('#unggah').addEventListener('click', run);
+$('#periksa').addEventListener('click', verify);
 
-// ---------- Contoh, baru, unduh, buka ----------
-const sel = $('#contoh');
-// Admin bisa menyembunyikan contoh dari siswa (halaman Pengaturan). Admin tetap melihat semua, dengan tanda.
-if (sel) EXAMPLES.forEach((e, i) => {
-  const tersembunyi = CONTOH.sembunyi.includes(e.id);
-  if (tersembunyi && !CONTOH.admin) return;
-  const o = document.createElement('option');
-  o.value = i;
-  o.textContent = e.nama + (tersembunyi ? ' (disembunyikan dari siswa)' : '');
-  sel.appendChild(o);
-});
-if (sel && sel.options.length <= 1) { sel.hidden = true; $('label[for=contoh]')?.remove(); }
-sel?.addEventListener('change', () => {
-  if (sel.value === '') return;
-  if (confirm('Ganti proyek sekarang dengan contoh "' + EXAMPLES[sel.value].nama + '"? Proyek yang sedang dibuka akan diganti.')) {
-    openProject(cloneExample(+sel.value));
-  }
-  sel.value = '';
-});
+// ---------- Contoh (jendela kartu), menu File ----------
+const INFO_CONTOH = {
+  blink: ['Dasar', 'LED di pin 13 menyala dan mati bergantian setiap 1 detik.'],
+  'tombol-led': ['Masukan', 'Tekan tombol (INPUT_PULLUP) untuk menyalakan LED.'],
+  'potensio-pwm': ['Masukan', 'Putar potensiometer (A0) untuk mengatur terang LED lewat PWM.'],
+  servo: ['Aktuator', 'Servo bergerak dari 0° ke 180° lalu kembali.'],
+  ultrasonik: ['Sensor', 'HC-SR04 mengukur jarak lalu menampilkannya di Serial.'],
+  buzzer: ['Keluaran', 'Buzzer pasif memainkan nada dengan tone().'],
+  ldr: ['Sensor', 'Nilai cahaya modul LDR dibaca A0 dan dikirim ke Serial.'],
+  'breadboard-led': ['Dasar', 'LED dan resistor dirakit di breadboard.'],
+  'led-rgb': ['Keluaran', 'LED RGB berganti merah, hijau, dan biru.'],
+  'seven-segment': ['Tampilan', 'Seven segment menghitung 0 sampai 9.'],
+  'lcd-i2c': ['Tampilan', 'LCD 16×2 I2C menampilkan teks dan hitungan detik.'],
+  dht: ['Sensor', 'Membaca suhu dan kelembapan DHT11 lalu mengirimnya ke Serial.'],
+};
+const dlgContoh = $('#dialog-contoh');
+function unduhBerkas(nama, blob) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = nama;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const namaBerkas = () => (project.nama || (TUGAS ? document.title.split(' – ')[0] : '') || 'proyek').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || 'proyek';
+if (dlgContoh) {
+  const kisi = $('#kisi-contoh');
+  let n = 0;
+  // Admin bisa menyembunyikan contoh dari siswa (halaman Pengaturan). Admin tetap melihat semua, dengan tanda.
+  EXAMPLES.forEach((e, i) => {
+    const tersembunyi = CONTOH.sembunyi.includes(e.id);
+    if (tersembunyi && !CONTOH.admin) return;
+    n++;
+    const [grup, ket] = INFO_CONTOH[e.id] || ['Contoh', ''];
+    const k = document.createElement('div');
+    k.className = 'kartu-contoh';
+    k.innerHTML = `<div class="kc-atas"><b></b><span class="tag"></span></div><p></p>
+      <div class="kc-aksi"><button type="button" class="tombol utama kecil" data-muat>Muat ke kanvas</button><button type="button" class="tombol biasa kecil" data-unduh>Unduh .json</button></div>`;
+    k.querySelector('b').textContent = `${n}. ${e.nama}`;
+    k.querySelector('.tag').textContent = grup;
+    k.querySelector('p').textContent = ket + (tersembunyi ? ' (Disembunyikan dari siswa.)' : '');
+    k.querySelector('[data-muat]').addEventListener('click', () => {
+      if (!confirm('Ganti proyek sekarang dengan contoh "' + e.nama + '"? Proyek yang sedang dibuka akan diganti.')) return;
+      dlgContoh.close();
+      openProject(cloneExample(i));
+    });
+    k.querySelector('[data-unduh]').addEventListener('click', () => {
+      const c = cloneExample(i);
+      unduhBerkas(e.id + '.arduino.json', new Blob([JSON.stringify(c, null, 1)], { type: 'application/json' }));
+    });
+    kisi.appendChild(k);
+  });
+  $('#judul-contoh').textContent = `Contoh rangkaian (${n})`;
+  if (!n) $('#tombol-contoh').hidden = true;
+  $('#tombol-contoh').addEventListener('click', () => dlgContoh.showModal());
+  dlgContoh.querySelector('[data-tutup-dialog]').addEventListener('click', () => dlgContoh.close());
+  dlgContoh.addEventListener('click', (e) => { if (e.target === dlgContoh) dlgContoh.close(); });
+}
+
+const menuFile = $('#menu-file');
+function tutupMenuFile() {
+  if (!menuFile || menuFile.hidden) return;
+  menuFile.hidden = true;
+  $('#tombol-file').setAttribute('aria-expanded', 'false');
+}
+if (menuFile) {
+  $('#tombol-file').addEventListener('click', () => {
+    menuFile.hidden = !menuFile.hidden;
+    $('#tombol-file').setAttribute('aria-expanded', String(!menuFile.hidden));
+    if (!menuFile.hidden) menuFile.querySelector('.menu-item').focus();
+  });
+  menuFile.addEventListener('click', (e) => { if (e.target.closest('.menu-item')) tutupMenuFile(); });
+  menuFile.addEventListener('keydown', (e) => {
+    const items = [...menuFile.querySelectorAll('.menu-item')];
+    const i = items.indexOf(document.activeElement);
+    if (e.key === 'Escape') { e.preventDefault(); tutupMenuFile(); $('#tombol-file').focus(); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+  });
+}
 $('#baru')?.addEventListener('click', () => {
   if (!confirm('Buat proyek baru yang kosong? Proyek yang sedang dibuka akan diganti.')) return;
   openProject(blankProject());
 });
-$('#mulai-ulang')?.addEventListener('click', () => {
-  if (!confirm('Mulai ulang dari awal tugas? Rangkaian dan kode yang sedang dibuka akan diganti.')) return;
-  openProject(starterProject());
-});
 $('#unduh')?.addEventListener('click', () => {
   project.code = cm.getValue();
-  const blob = new Blob([JSON.stringify(project, null, 1)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = (project.nama || (TUGAS ? document.title.split(' – ')[0] : '') || 'proyek').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') + '.arduino.json';
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  const { savedAt, ...isi } = project;
+  unduhBerkas(namaBerkas() + '.arduino.json', new Blob([JSON.stringify(isi, null, 1)], { type: 'application/json' }));
+});
+$('#unduh-ino')?.addEventListener('click', () => {
+  unduhBerkas(namaBerkas() + '.ino', new Blob([cm.getValue()], { type: 'text/plain' }));
+});
+$('#unduh-png')?.addEventListener('click', async () => {
+  let data = '';
+  try { data = await circuitPNG(); } catch (e) { data = ''; }
+  if (!data) { toast('Gambar rangkaian tidak bisa dibuat.'); return; }
+  const bin = atob(data);
+  const buf = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+  unduhBerkas(namaBerkas() + '.png', new Blob([buf], { type: 'image/png' }));
 });
 $('#buka')?.addEventListener('click', () => $('#berkas').click());
 $('#berkas')?.addEventListener('change', async (e) => {
@@ -462,7 +707,10 @@ function openProject(p) {
   editor.setCircuit(p.circuit);
   renderProps(null);
   $('#keluaran').textContent = '';
+  $('#keluaran').className = 'keluaran';
   serialOut.textContent = '';
+  resetHistory();
+  updatePinInfo();
   save();
 }
 

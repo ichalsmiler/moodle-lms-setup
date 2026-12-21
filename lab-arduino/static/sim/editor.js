@@ -1,5 +1,5 @@
 // Kanvas perakitan: menaruh komponen, menggeser, memutar, menyambung kabel, zoom dan geser tampilan.
-import { PARTS, partSVG, pinPos, pinLabel } from './parts.js?v=12';
+import { PARTS, partSVG, pinPos, pinLabel } from './parts.js?v=13';
 
 const NS = 'http://www.w3.org/2000/svg';
 const GRID = 10;
@@ -15,6 +15,7 @@ export class CircuitEditor {
     this.sel = null; // {kind:'part'|'wire', id}
     this.drawing = null; // kabel yang sedang dibuat
     this.running = false;
+    this.wireColor = null; // warna kabel baru (null = bergiliran)
     this.layers = {};
     for (const name of ['parts', 'wires', 'temp']) {
       const g = document.createElementNS(NS, 'g');
@@ -28,12 +29,13 @@ export class CircuitEditor {
     this.applyView();
   }
 
-  setCircuit(circuit) {
+  setCircuit(circuit, fit = true) {
     this.circuit = circuit;
     this.sel = null;
     this.cancelWire();
     this.renderAll();
-    this.fit();
+    this.opts.onSelect?.(null);
+    if (fit) this.fit(); else this.applyView();
   }
 
   nextId(prefix) {
@@ -141,6 +143,11 @@ export class CircuitEditor {
   zoom(f, cx, cy) {
     const { x, y, k } = this.view;
     const nk = Math.min(3, Math.max(0.25, k * f));
+    if (cx === undefined) {
+      const r = this.svg.getBoundingClientRect();
+      cx = r.left + r.width / 2;
+      cy = r.top + r.height / 2;
+    }
     const p = this.toWorld(cx, cy);
     this.view = { k: nk, x: p[0] - (p[0] - x) * (k / nk), y: p[1] - (p[1] - y) * (k / nk) };
     this.applyView();
@@ -261,7 +268,8 @@ export class CircuitEditor {
     const d = this.drawing;
     if (!d || (d.a.part === partId && d.a.pin === pin)) { this.cancelWire(); return; }
     const label = (pinLabel(this.partById(d.a.part), d.a.pin) + ' ' + pinLabel(this.partById(partId), pin)).toUpperCase();
-    let color = WIRE_COLORS[this.circuit.wires.length % WIRE_COLORS.length];
+    // Warna pilihan di panel Kabel; kalau tidak dipilih, bergiliran.
+    let color = this.wireColor || WIRE_COLORS[this.circuit.wires.length % WIRE_COLORS.length];
     if (label.includes('GND') || label.includes('−')) color = '#222222';
     else if (/5V|VCC|V\+/.test(label)) color = '#d62828';
     const w = { id: this.nextId('w'), a: d.a, b: { part: partId, pin }, pts: d.pts, color };

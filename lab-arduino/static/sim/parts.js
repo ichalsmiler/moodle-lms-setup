@@ -551,7 +551,34 @@ const breadboard = {
   },
 };
 
-export const PARTS = { uno, breadboard, led, rgb, resistor, button, pot, ldr, buzzer, servo, ultrasonic, seg7, lcd, dht };
+// ---------- Catatan teks (tanpa pin, tidak ikut simulasi; sejak 2026-12-21) ----------
+function wrapText(t, max, lines) {
+  const out = [];
+  for (const para of String(t || '').split(/\n/)) {
+    let line = '';
+    for (const w of para.split(/\s+/).filter(Boolean)) {
+      const word = w.length > max ? w.slice(0, max) : w;
+      if (line && (line + ' ' + word).length > max) { out.push(line); line = word; } else line = line ? line + ' ' + word : word;
+    }
+    out.push(line);
+  }
+  if (out.length > lines) { out.length = lines; out[lines - 1] = out[lines - 1].slice(0, max - 1) + '…'; }
+  return out;
+}
+const catatan = {
+  title: 'Catatan',
+  w: 170, h: 74,
+  pins: [],
+  defaults: { teks: 'Tulis catatan di sini' },
+  props: [{ key: 'teks', label: 'Isi catatan', type: 'text', max: 140 }],
+  svg(p) {
+    const baris = wrapText(p.teks, 30, 5).map((l, i) => `<text x="10" y="${18 + i * 12}" style="font:500 9.5px system-ui,sans-serif;fill:#4a3b00">${esc(l)}</text>`).join('');
+    return `<rect x="0" y="0" width="170" height="74" rx="4" fill="#fff4b8" stroke="#e0c95a"/>
+      <path d="M150 74 L170 54 V70 a4 4 0 0 1 -4 4z" fill="#f0dc7a"/>${baris}`;
+  },
+};
+
+export const PARTS = { uno, breadboard, catatan, led, rgb, resistor, button, pot, ldr, buzzer, servo, ultrasonic, seg7, lcd, dht };
 export const PALETTE = ['uno', 'breadboard', 'led', 'rgb', 'resistor', 'button', 'pot', 'ldr', 'buzzer', 'servo',
   'ultrasonic', 'seg7', 'lcd', 'dht'];
 
